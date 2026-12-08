@@ -5,13 +5,13 @@ import { storageService } from '../services/storageService.js';
 import { youtubeLauncherService } from '../services/youtubeLauncherService.js';
 import { YT_WRAPPER_URL } from '../config.js';
 import { formatTime } from './FilePlayerView.jsx';
+import { t, isRtl } from '../i18n.js';
 
 const PAGE_TIMEOUT_MS = 8000; // the hosted player page must answer within this time
 const START_TIMEOUT_MS = 12000; // once ready, playback must begin within this time
 const OSD_HIDE_MS = 5000;
 const SEEK_COMMIT_MS = 400;
 const SEEK_STEPS = [10, 10, 30, 30, 60];
-const PLAYLIST_PROGRESS_KEY = 'freetv:yt_playlist_progress';
 
 // YouTube player states
 const YT_PLAYING = 1;
@@ -19,31 +19,19 @@ const YT_PAUSED = 2;
 const YT_BUFFERING = 3;
 
 // Embedded-player errors after which the title cannot play in the app at all.
+// Values are keys under yt.reason.* in i18n.js.
 const FATAL_ERRORS = {
-  2: 'invalid video',
-  5: 'player error',
-  100: 'video not found or private',
-  101: 'owner does not allow embedded playback',
-  150: 'owner does not allow embedded playback',
-  153: 'embedded player rejected this app'
+  2: 'invalid',
+  5: 'player',
+  100: 'notFound',
+  101: 'embedBlocked',
+  150: 'embedBlocked',
+  153: 'rejected'
 };
+const EPISODE_STRIP = 7; // thumbnails visible at once in the episode picker
 
-function readPlaylistProgress(listId) {
-  try {
-    const map = JSON.parse(localStorage.getItem(PLAYLIST_PROGRESS_KEY) || '{}');
-    return map[listId] || null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function writePlaylistProgress(listId, progress) {
-  try {
-    const map = JSON.parse(localStorage.getItem(PLAYLIST_PROGRESS_KEY) || '{}');
-    map[listId] = progress;
-    localStorage.setItem(PLAYLIST_PROGRESS_KEY, JSON.stringify(map));
-  } catch (e) {}
-}
+const readPlaylistProgress = (listId) => storageService.getPlaylistProgress(listId);
+const writePlaylistProgress = (listId, progress) => storageService.savePlaylistProgress(listId, progress);
 
 /**
  * Build the hosted player address for a title, including where to resume.
@@ -69,7 +57,11 @@ export function buildPlayerUrl(base, { youtubeId, youtubePlaylistId }, resume = 
  */
 export function YouTubePlayerView({ item, onClose }) {
   const [phase, setPhase] = useState('loading'); // 'loading' | 'playing' | 'handoff'
-  const [handoffReason, setHandoffReason] = useState('');
+  const [handoffReason, setHandoffReason] = useState(null); // { key, vars } or 'byUser'
+  const [episodeIds, setEpisodeIds] = useState([]);
+  const [picker, setPicker] = useState(null); // null | { index } while the episode picker is open
+  const pickerOpenRef = useRef(false);
+  pickerOpenRef.current = Boolean(picker);
   const [tick, setTick] = useState({ state: -1, time: 0, duration: 0, title: '', index: -1, count: 0, quality: '' });
   const [showOsd, setShowOsd] = useState(true);
   const [pendingSeek, setPendingSeek] = useState(null);
@@ -129,7 +121,7 @@ export function YouTubePlayerView({ item, onClose }) {
     (reason) => {
       if (phaseRef.current === 'handoff') return;
       phaseRef.current = 'handoff';
-      console.log('[youtube] handing off to the YouTube app:', reason);
+      console.log('[youtube] handing off to the YouTube app:', reason === 'byUser' ? 'by user' : reason.key);
       saveProgress();
       setHandoffReason(reason);
       setPhase('handoff');
@@ -160,12 +152,14 @@ export function YouTubePlayerView({ item, onClose }) {
       if (message.type === 'ready') {
         console.log('[youtube] player page ready');
         clearTimeout(timersRef.current.page);
-        timersRef.current.start = setTimeout(() => handOff('playback did not start'), START_TIMEOUT_MS);
+        timersRef.current.start = setTimeout(() => handOff({ key: 'noStart' }), START_TIMEOUT_MS);
       } else if (message.type === 'error') {
         console.warn('[youtube] player error', message.code);
         if (FATAL_ERRORS[message.code] || !startedRef.current) {
-          handOff(FATAL_ERRORS[message.code] || `player error ${message.code}`);
+          handOff(FATAL_ERRORS[message.code] ? { key: FATAL_ERRORS[message.code] } : { key: 'error', vars: { code: message.code } });
         }
+      } else if (message.type === 'playlist') {
+        if (Array.isArray(message.ids)) setEpisodeIds(message.ids.filter((id) => /^[\w-]{11}$/.test(id)));
       } else if (message.type === 'tick') {
         const previous = tickRef.current;
         tickRef.current = message;
@@ -183,7 +177,7 @@ export function YouTubePlayerView({ item, onClose }) {
       }
     };
     window.addEventListener('message', onMessage);
-    timersRef.current.page = setTimeout(() => handOff('player page did not load'), PAGE_TIMEOUT_MS);
+    timersRef.current.page = setTimeout(() => handOff({ key: 'pageFailed' }), PAGE_TIMEOUT_MS);
 
     // The frame must never keep keyboard focus, or the remote stops reaching the app.
     const focusKeeper = setInterval(() => {
@@ -230,6 +224,7 @@ export function YouTubePlayerView({ item, onClose }) {
 
   useEffect(() => {
     const handleRemoteAction = (action) => {
+      if (pickerOpenRef.current) return false; // the episode picker handles the remote
       if (phaseRef.current === 'handoff') {
         if (action.type === TV_KEYS.BACK) close();
         return true;
@@ -274,13 +269,20 @@ export function YouTubePlayerView({ item, onClose }) {
           return true;
         case TV_KEYS.FAVORITE:
           if (action.color === 'red') {
-            handOff('opened by you');
+            handOff('byUser');
+            return true;
+          }
+          triggerOsd();
+          return true;
+        case TV_KEYS.DOWN:
+          // Series: Down opens the episode picker
+          if (isPlaylist && episodeIdsRef.current.length > 0) {
+            setPicker({ index: Math.max(0, tickRef.current.index) });
             return true;
           }
           triggerOsd();
           return true;
         case TV_KEYS.UP:
-        case TV_KEYS.DOWN:
         case TV_KEYS.INFO:
           triggerOsd();
           return true;
@@ -291,10 +293,49 @@ export function YouTubePlayerView({ item, onClose }) {
     return remoteKeyManager.subscribe(handleRemoteAction);
   }, [close, handOff, isPlaylist, nudgeSeek, send, triggerOsd]);
 
+  // The episode picker takes the remote while it is open.
+  const episodeIdsRef = useRef([]);
+  episodeIdsRef.current = episodeIds;
+  useEffect(() => {
+    if (!picker) return undefined;
+    const rtl = isRtl();
+    const unsubscribe = remoteKeyManager.subscribe((action) => {
+      const count = episodeIdsRef.current.length;
+      const move = (delta) => setPicker((p) => ({ index: Math.min(count - 1, Math.max(0, p.index + delta)) }));
+      switch (action.type) {
+        case TV_KEYS.RIGHT:
+          move(rtl ? -1 : 1);
+          return true;
+        case TV_KEYS.LEFT:
+          move(rtl ? 1 : -1);
+          return true;
+        case TV_KEYS.CH_UP:
+          move(EPISODE_STRIP);
+          return true;
+        case TV_KEYS.CH_DOWN:
+          move(-EPISODE_STRIP);
+          return true;
+        case TV_KEYS.ENTER:
+          send('playAt', picker.index);
+          setPicker(null);
+          triggerOsd();
+          return true;
+        case TV_KEYS.BACK:
+        case TV_KEYS.UP:
+        case TV_KEYS.DOWN:
+          setPicker(null);
+          return true;
+        default:
+          return true;
+      }
+    });
+    return () => unsubscribe();
+  }, [picker, send, triggerOsd]);
+
   const shownTime = pendingSeek !== null ? pendingSeek : tick.time;
   const progress = tick.duration > 0 ? Math.min(100, (shownTime / tick.duration) * 100) : 0;
   const isPaused = tick.state === YT_PAUSED;
-  const osdVisible = phase === 'playing' && (showOsd || isPaused || pendingSeek !== null);
+  const osdVisible = phase === 'playing' && !picker && (showOsd || isPaused || pendingSeek !== null);
   // While YouTube shows an advert the player reports "not started" although time is running.
   const isAdvert = phase === 'playing' && tick.state === -1 && tick.time > 0.5;
 
@@ -318,9 +359,9 @@ export function YouTubePlayerView({ item, onClose }) {
 
       {isAdvert && (
         <div className="tv-youtube-advert">
-          <span>YouTube advert — the programme starts after it</span>
+          <span>{t('yt.advert')}</span>
           <span>
-            <span className="tv-remote-key tv-remote-key-red">RED</span> Open in the YouTube app instead
+            <span className="tv-remote-key tv-remote-key-red">{t('key.red')}</span> {t('yt.advertRed')}
           </span>
         </div>
       )}
@@ -328,8 +369,37 @@ export function YouTubePlayerView({ item, onClose }) {
       {phase === 'handoff' && (
         <div className="tv-youtube-handoff">
           <ExternalLink size={56} color="#ef4444" />
-          <h2>Opening in the YouTube app…</h2>
-          <p>{handoffReason === 'opened by you' ? item.title : `In-app playback isn't available: ${handoffReason}.`}</p>
+          <h2>{t('yt.handoffTitle')}</h2>
+          <p>
+            {handoffReason === 'byUser' || !handoffReason
+              ? item.title
+              : t('yt.handoffReason', { reason: t(`yt.reason.${handoffReason.key}`, handoffReason.vars || {}) })}
+          </p>
+        </div>
+      )}
+
+      {picker && episodeIds.length > 0 && (
+        <div className="tv-episode-picker">
+          <div className="tv-episode-picker-title">
+            {t('yt.episodesTitle')} • {picker.index + 1} / {episodeIds.length}
+          </div>
+          <div className="tv-episode-strip">
+            {(() => {
+              const start = Math.max(0, Math.min(picker.index - 3, episodeIds.length - EPISODE_STRIP));
+              return episodeIds.slice(start, start + EPISODE_STRIP).map((id, offset) => {
+                const index = start + offset;
+                return (
+                  <div
+                    key={`${id}-${index}`}
+                    className={`tv-episode ${index === picker.index ? 'focused' : ''} ${index === tick.index ? 'current' : ''}`}
+                  >
+                    <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" />
+                    <span>{t('vod.episode', { n: index + 1 })}</span>
+                  </div>
+                );
+              });
+            })()}
+          </div>
         </div>
       )}
 
@@ -352,21 +422,26 @@ export function YouTubePlayerView({ item, onClose }) {
           </span>
           <div className="tv-osd-hints" style={{ margin: 0 }}>
             <span>
-              <span className="tv-remote-key">OK</span> Play / Pause
+              <span className="tv-remote-key">OK</span> {t('hint.playPause')}
             </span>
             <span>
-              <span className="tv-remote-key">◄ / ►</span> Seek
+              <span className="tv-remote-key">◄ / ►</span> {t('hint.seek')}
             </span>
             {isPlaylist && (
               <span>
-                <span className="tv-remote-key">CH ▲ / ▼</span> Next / Previous
+                <span className="tv-remote-key">CH ▲ / ▼</span> {t('hint.nextPrev')}
+              </span>
+            )}
+            {isPlaylist && episodeIds.length > 0 && (
+              <span>
+                <span className="tv-remote-key">▼</span> {t('hint.episodes')}
               </span>
             )}
             <span>
-              <span className="tv-remote-key tv-remote-key-red">RED</span> Open in YouTube
+              <span className="tv-remote-key tv-remote-key-red">{t('key.red')}</span> {t('hint.openYouTube')}
             </span>
             <span>
-              <span className="tv-remote-key">BACK</span> Exit
+              <span className="tv-remote-key">{t('key.back')}</span> {t('hint.exit')}
             </span>
           </div>
         </div>
