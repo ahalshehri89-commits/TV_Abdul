@@ -156,6 +156,20 @@ not yet proven on the TV say so.
   on the Sports screen (they are not merged into Live TV), and Channel Up/Down zaps within the
   list. The address is never logged or shown in full (`describePlaylistUrl`). Not yet tested
   on the TV: whether a given provider's server answers the TV's request.
+* **Sports channels list (`sportsChannelService.js`):** the Sports screen's channel grid is
+  built by merging three sources, deduplicated by normalised name with the private playlist
+  winning any clash: (1) the user's private playlist (tagged `paid`, "your playlist"),
+  (2) the public sports feed synced on-device from iptv-org (`channelSyncService`, category
+  `sports`, ~500 free channels), and (3) a curated seed of known-good free channels
+  (`src/data/sportsChannels.json`). Each channel carries a sport group: the playlist's
+  `group-title` when present, otherwise a group derived from the name (Football, Tennis,
+  Motorsport, Combat, Golf, Basketball, Ice Hockey, …). The list is loaded at boot and on the
+  Sports screen, cached, and refreshed with the on-screen Refresh button. A settings line shows
+  the count per source.
+* **Match-to-channel linking (`match.watch`):** each fixture is best-effort linked to the
+  channel that carries its league (or a team) via `sportsService.resolveWatchChannel`, using
+  per-league name hints. A linked match shows a "Watch on [channel]" button that tunes to it;
+  unmatched matches stay information-only.
 
 ### Data pipeline
 * `.github/workflows/data.yml` runs daily (from the default branch only) and publishes
@@ -173,8 +187,9 @@ not yet proven on the TV say so.
   were measured). The player labels them and offers the Red key to open the YouTube app.
 * The classic Adel Imam plays are not on any approved owner channel, so they are not listed.
 * The network-folder source for My Files is not built.
-* Match cards are information only; `match.watch` is reserved for a channel link. Linking a
-  match to a channel in the private sports playlist needs the playlist's channel names first.
+* Match-to-channel linking is best-effort: a fixture only shows a "Watch" button when a
+  channel name/group matches the league's hints. The public sports feed (iptv-org) is free and
+  public; paid channels appear only when the user adds their own private playlist.
 
 ### Development aids (`scripts/dev/`)
 * `deploy-tv.sh <TV_IP> [debug]` builds, signs, installs and launches the app.

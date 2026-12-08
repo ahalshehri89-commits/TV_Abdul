@@ -1,0 +1,7 @@
+{
+  "_help": "Broadcasters you have confirmed for each league, by the start of the channel name in your sports playlist, e.g. \"bein sports\" or \"ssc\". A match shows 'Watch on ...' only when one of its league's names matches. Leave a league empty to show no button. League ids: 4668 Saudi Pro League, 4328 Premier League, 4480 Champions League, 4335 La Liga.",
+  "4668": [],
+  "4328": [],
+  "4480": [],
+  "4335": []
+}

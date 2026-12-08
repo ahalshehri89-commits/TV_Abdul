@@ -2299,6 +2299,36 @@ body.tv-in-player #root,
   color: #94a3b8;
 }
 
+.tv-sports-mych-paid {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #eab308;
+}
+
+.tv-match-watch-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(2, 132, 199, 0.25);
+  border: 1px solid rgba(2, 132, 199, 0.6);
+  color: #7dd3fc;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 6px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+}
+
+.tv-match-watch-btn:focus {
+  background: rgba(2, 132, 199, 0.45);
+  border-color: #38bdf8;
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
 .tv-sports-mych-empty {
   display: flex;
   flex-direction: column;

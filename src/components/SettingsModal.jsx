@@ -4,8 +4,9 @@ import { catalogService } from '../services/catalogService.js';
 import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
 import { spatialNav } from '../services/spatialNav.js';
 import { playlistService } from '../services/playlistService.js';
+import { sportsChannelService } from '../services/sportsChannelService.js';
 import { t, LANGUAGES, getLanguage, setLanguage } from '../i18n.js';
-import { Settings, X, Trash2, CheckCircle, Info, RefreshCw, Cloud, Plus, List } from 'lucide-react';
+import { Settings, X, Trash2, CheckCircle, Info, RefreshCw, Cloud, Plus, List, Trophy } from 'lucide-react';
 
 export function SettingsModal({ onClose, onRefreshData }) {
   const [settings, setSettings] = useState(storageService.getSettings());
@@ -21,6 +22,7 @@ export function SettingsModal({ onClose, onRefreshData }) {
   useEffect(() => {
     spatialNav.pushScope('.tv-modal-content');
     setTimeout(() => spatialNav.focusFirst(), 80);
+    setSportsCounts(sportsChannelService.sourceCounts());
 
     const unsubscribe = remoteKeyManager.subscribe((action) => {
       switch (action.type) {
@@ -60,6 +62,7 @@ export function SettingsModal({ onClose, onRefreshData }) {
   }, [onClose]);
 
   const [failingCount, setFailingCount] = useState(storageService.getFailingChannelIds().size);
+  const [sportsCounts, setSportsCounts] = useState(() => sportsChannelService.sourceCounts());
 
   // Preferences: each button moves to the next option when OK is pressed
   const cycleLanguage = () => {
@@ -276,6 +279,34 @@ export function SettingsModal({ onClose, onRefreshData }) {
                 </button>
               </div>
             ))}
+          </div>
+
+          {/* Sports channels status */}
+          <div
+            style={{
+              background: 'rgba(30, 41, 59, 0.4)',
+              padding: '16px 20px',
+              borderRadius: '16px',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Trophy size={18} color="#eab308" />
+              <span style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff' }}>{t('settings.sportsTitle')}</span>
+            </div>
+            <div style={{ fontSize: '14px', color: '#cbd5e1' }}>
+              {sportsCounts.playlist + sportsCounts['iptv-org'] + sportsCounts.curated > 0
+                ? t('settings.sportsStatus', {
+                    total: sportsCounts.playlist + sportsCounts['iptv-org'] + sportsCounts.curated,
+                    playlist: sportsCounts.playlist,
+                    iptv: sportsCounts['iptv-org'],
+                    curated: sportsCounts.curated
+                  })
+                : t('settings.sportsEmpty')}
+            </div>
           </div>
 
           {statusMsg && (

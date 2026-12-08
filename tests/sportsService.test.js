@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { normalizeEvent, groupMatches, formatKickoff, sportsService, LEAGUES } from '../src/services/sportsService.js';
+import { normalizeEvent, groupMatches, formatKickoff, sportsService, LEAGUES, resolveWatchChannel } from '../src/services/sportsService.js';
 
 const league = LEAGUES[0];
 const NOW = Date.parse('2026-11-20T18:00:00Z');
@@ -102,5 +102,36 @@ describe('SportsService', () => {
     expect(result.stale).toBe(true);
     expect(result.error).toContain('unreachable');
     expect(result.matches.length).toBeGreaterThan(0);
+  });
+
+  it('links a match only to a confirmed broadcaster, never by loose word matches', () => {
+    const stream = [{ url: 'http://x/1.m3u8' }];
+    const channels = [
+      { name: 'Sky Sports News UK', streams: stream },
+      { name: 'Internacional TV', streams: stream },
+      { name: 'beIN SPORTS News', streams: stream },
+      { name: 'beIN Sports 2 HD (1080p)', streams: stream },
+      { name: 'SSC 1 HD', streams: [] },
+      { name: 'SSC 2 HD', streams: stream }
+    ];
+    const confirmed = { 4328: ['bein sports'], 4668: ['ssc'] };
+    const match = (leagueId) => ({ leagueId, home: { name: 'Arsenal' }, away: { name: 'Chelsea' } });
+
+    // No confirmed broadcaster for a league: no button, whatever the channel names say.
+    expect(resolveWatchChannel(match('4480'), channels, confirmed)).toBeNull();
+    expect(resolveWatchChannel(match('4328'), channels, {})).toBeNull();
+    // Confirmed: the first real match feed, skipping news channels.
+    expect(resolveWatchChannel(match('4328'), channels, confirmed).name).toBe('beIN Sports 2 HD (1080p)');
+    // A channel with nothing to play is skipped.
+    expect(resolveWatchChannel(match('4668'), channels, confirmed).name).toBe('SSC 2 HD');
+    // "ssc" must be the start of the name, not any substring.
+    expect(resolveWatchChannel(match('4668'), [{ name: 'Classic Sports', streams: stream }], confirmed)).toBeNull();
+  });
+
+  it('ships with no confirmed broadcasters, so no Watch buttons until you add them', () => {
+    const channels = [{ name: 'beIN Sports 1', streams: [{ url: 'http://x' }] }];
+    LEAGUES.forEach((league) => {
+      expect(resolveWatchChannel({ leagueId: league.id, home: { name: 'A' }, away: { name: 'B' } }, channels)).toBeNull();
+    });
   });
 });

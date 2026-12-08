@@ -7,6 +7,8 @@
 
 import { SPORTS_API_KEY } from '../config.js';
 import { kvStore, fetchJson } from './kvStore.js';
+import { sportsChannelService } from './sportsChannelService.js';
+import confirmedBroadcasters from '../data/sportsBroadcasters.json';
 
 const API = 'https://www.thesportsdb.com/api/v1/json';
 const CACHE_KEY = 'sports_fixtures_v1';
@@ -23,6 +25,41 @@ export const LEAGUES = [
 const FINISHED = new Set(['FT', 'AET', 'PEN', 'AWD', 'WO', 'Match Finished']);
 const IN_PLAY = new Set(['1H', '2H', 'HT', 'ET', 'BT', 'P', 'LIVE']);
 const CALLED_OFF = new Set(['PST', 'CANC', 'ABD', 'SUSP', 'Postponed', 'Cancelled']);
+
+/**
+ * Broadcasters confirmed for each league (src/data/sportsBroadcasters.json), as the start of
+ * a channel name: "bein sports" matches "beIN Sports 1 HD" and "beIN SPORTS 2", not
+ * "beIN Sports News". Nothing is guessed: a league without confirmed broadcasters, or with
+ * none in the channel list, gets no Watch button.
+ */
+const NOT_A_MATCH_FEED = /\b(news|xtra|extra|replay|radio)\b|اخبار|أخبار|إخبارية/i;
+
+function normalizeName(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ')
+    .trim();
+}
+
+/**
+ * The channel to watch a match on, or null.
+ * @param {object} match a normalised match (needs leagueId)
+ * @param {Array} channels the Sports screen's channels, in priority order (your playlist first)
+ * @param {object} [broadcasters] league id -> confirmed broadcaster names (defaults to the file)
+ */
+export function resolveWatchChannel(match, channels, broadcasters = confirmedBroadcasters) {
+  if (!match || !match.leagueId) return null;
+  const names = (broadcasters[match.leagueId] || []).map(normalizeName).filter(Boolean);
+  if (names.length === 0) return null;
+  for (const ch of channels || []) {
+    if (!ch || !ch.streams || ch.streams.length === 0) continue;
+    if (NOT_A_MATCH_FEED.test(ch.name || '')) continue;
+    const channelName = normalizeName(ch.name);
+    if (names.some((b) => channelName === b || channelName.startsWith(`${b} `))) return ch;
+  }
+  return null;
+}
 
 /**
  * Convert a TheSportsDB event into a match. Timestamps from the service are UTC.
@@ -135,6 +172,7 @@ class SportsService {
         }
       }
       if (collected.length > 0) {
+        this.attachWatchChannels(collected);
         this.matches = collected;
         this.fetchedAt = Date.now();
         await kvStore.set(CACHE_KEY, { matches: collected, fetchedAt: this.fetchedAt });
@@ -148,6 +186,7 @@ class SportsService {
       // Nothing came back: fall back to the last saved fixtures and say so.
       const cached = await kvStore.get(CACHE_KEY);
       if (cached && cached.matches && cached.matches.length > 0) {
+        this.attachWatchChannels(cached.matches);
         this.matches = cached.matches;
         return { matches: cached.matches, fetchedAt: cached.fetchedAt, stale: true, error: 'The fixtures service is unreachable.' };
       }
@@ -156,6 +195,18 @@ class SportsService {
       this.loading = null;
     });
     return this.loading;
+  }
+
+  /**
+   * Attach a `watch` channel to each match where one of the Sports screen's channels
+   * carries its league or a team. Best-effort; unmatched matches keep watch: null.
+   */
+  attachWatchChannels(matches) {
+    const channels = sportsChannelService.getChannels();
+    if (!channels || channels.length === 0) return;
+    for (const match of matches) {
+      match.watch = resolveWatchChannel(match, channels);
+    }
   }
 }
 
