@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { playerController } from '../services/player/PlayerFactory.js';
 import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
-import { AlertCircle, RotateCcw, ArrowLeft, Heart, Layers } from 'lucide-react';
+import { AlertCircle, RotateCcw, ArrowLeft, Heart, Layers, Moon } from 'lucide-react';
+import { AudioOnlyOverlay } from './AudioOnlyOverlay.jsx';
+import { t, countryName, formatClock } from '../i18n.js';
 
 export function VideoPlayerView({
   channel,
@@ -18,6 +20,7 @@ export function VideoPlayerView({
   const [streamInfo, setStreamInfo] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
   const [timeStr, setTimeStr] = useState('');
+  const [isAudioOnly, setIsAudioOnly] = useState(false);
 
   const videoRef = useRef(null);
   const osdTimerRef = useRef(null);
@@ -40,7 +43,7 @@ export function VideoPlayerView({
   useEffect(() => {
     const updateTime = () => {
       setTimeStr(
-        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        formatClock(new Date())
       );
     };
     updateTime();
@@ -95,7 +98,7 @@ export function VideoPlayerView({
           break;
         case 'failover':
           setFailoverInfo(
-            `Source ${payload.failedIndex + 1} unavailable. Switching to source ${payload.nextIndex + 1}/${payload.totalStreams}...`
+            t('player.failover', { failed: payload.failedIndex + 1, next: payload.nextIndex + 1, total: payload.totalStreams })
           );
           setIsBuffering(true);
           triggerOsd();
@@ -103,13 +106,13 @@ export function VideoPlayerView({
         case 'allStreamsFailed':
           setIsBuffering(false);
           setErrorMessage(
-            payload.error || 'All live stream sources for this channel are currently unreachable.'
+            t('player.allFailed')
           );
           setShowOsd(true);
           break;
         case 'error':
           setIsBuffering(false);
-          setErrorMessage(payload.error || 'Playback error occurred.');
+          setErrorMessage(t('player.error'));
           setShowOsd(true);
           break;
         default:
@@ -162,8 +165,7 @@ export function VideoPlayerView({
           const total = channel?.streams?.length || 1;
           const curr = streamInfo?.index ?? 0;
           const prev = (curr - 1 + total) % total;
-          const targetStream = channel?.streams?.[prev];
-          showToast(`Switching to Source ${prev + 1} of ${total} (${targetStream?.quality || 'HD'})...`);
+          showToast(t('player.switching', { n: prev + 1, total }));
           playerController.playPreviousStream();
           triggerOsd();
           return true;
@@ -173,8 +175,7 @@ export function VideoPlayerView({
           const total = channel?.streams?.length || 1;
           const curr = streamInfo?.index ?? 0;
           const next = (curr + 1) % total;
-          const targetStream = channel?.streams?.[next];
-          showToast(`Switching to Source ${next + 1} of ${total} (${targetStream?.quality || 'HD'})...`);
+          showToast(t('player.switching', { n: next + 1, total }));
           playerController.playNextStream();
           triggerOsd();
           return true;
@@ -193,7 +194,7 @@ export function VideoPlayerView({
         case TV_KEYS.INFO: {
           onToggleFavorite(channel.id);
           const nextFav = !isFavorite;
-          showToast(`${channel.name} ${nextFav ? 'added to Favorites ❤️' : 'removed from Favorites'}`);
+          showToast(t(nextFav ? 'toast.favAdded' : 'toast.favRemoved', { name: channel.name }));
           triggerOsd();
           return true;
         }
@@ -204,7 +205,7 @@ export function VideoPlayerView({
           } else {
             onToggleFavorite(channel.id);
             const nextFav = !isFavorite;
-            showToast(`${channel.name} ${nextFav ? 'added to Favorites ❤️' : 'removed from Favorites'}`);
+            showToast(t(nextFav ? 'toast.favAdded' : 'toast.favRemoved', { name: channel.name }));
             triggerOsd();
           }
           return true;
@@ -221,7 +222,7 @@ export function VideoPlayerView({
 
   return (
     <div className="tv-player-view" onClick={triggerOsd}>
-      {/* Native Samsung Tizen AVPlay object element */}
+      {/* Video Surface */}
       {isAVPlay ? (
         <object
           id="av-player"
@@ -259,7 +260,7 @@ export function VideoPlayerView({
         <div className="tv-player-buffering">
           <div className="tv-spinner" />
           <span style={{ fontSize: '20px', fontWeight: 600, color: '#f8fafc' }}>
-            {failoverInfo || `Connecting to ${channel ? channel.name : 'Stream'}...`}
+            {failoverInfo || t('player.connecting', { name: channel ? channel.name : '' })}
           </span>
         </div>
       )}
@@ -268,7 +269,7 @@ export function VideoPlayerView({
       {errorMessage && (
         <div className="tv-player-error">
           <AlertCircle size={64} color="#ef4444" />
-          <h2 style={{ fontSize: '28px', color: '#ffffff' }}>Stream Unavailable</h2>
+          <h2 style={{ fontSize: '28px', color: '#ffffff' }}>{t('player.unavailable')}</h2>
           <p style={{ fontSize: '18px', color: '#94a3b8' }}>{errorMessage}</p>
           <div className="tv-error-actions">
             <button
@@ -279,7 +280,7 @@ export function VideoPlayerView({
               autoFocus
             >
               <RotateCcw size={18} />
-              <span>Retry Stream</span>
+              <span>{t('player.retry')}</span>
             </button>
             <button
               className="tv-header-btn"
@@ -288,7 +289,7 @@ export function VideoPlayerView({
               onClick={onClose}
             >
               <ArrowLeft size={18} />
-              <span>Return to Channels</span>
+              <span>{t('player.backToChannels')}</span>
             </button>
           </div>
         </div>
@@ -311,7 +312,7 @@ export function VideoPlayerView({
                     e.stopPropagation();
                     onToggleFavorite(channel.id);
                     const nextFav = !isFavorite;
-                    showToast(`${channel.name} ${nextFav ? 'added to Favorites ❤️' : 'removed from Favorites'}`);
+                    showToast(t(nextFav ? 'toast.favAdded' : 'toast.favRemoved', { name: channel.name }));
                     triggerOsd();
                   }}
                   style={{
@@ -329,11 +330,35 @@ export function VideoPlayerView({
                   }}
                 >
                   <Heart size={18} color="#f43f5e" fill={isFavorite ? '#f43f5e' : 'none'} />
-                  <span>{isFavorite ? 'Favorited' : 'Add to Favorites'}</span>
+                  <span>{isFavorite ? t('player.favorited') : t('player.addFav')}</span>
+                </button>
+
+                <button
+                  className="tv-osd-fav-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsAudioOnly(true);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: 'rgba(56, 189, 248, 0.2)',
+                    border: '1px solid rgba(56, 189, 248, 0.6)',
+                    borderRadius: '20px',
+                    padding: '6px 14px',
+                    color: '#38bdf8',
+                    cursor: 'pointer',
+                    fontSize: '15px',
+                    fontWeight: 600
+                  }}
+                >
+                  <Moon size={18} />
+                  <span>{t('player.screenOff')}</span>
                 </button>
               </div>
               <span className="tv-osd-channel-country">
-                {channel?.flag} {channel?.countryName || channel?.country} • {channel?.categories?.join(', ')}
+                {channel?.flag} {countryName(channel?.country, channel?.countryName || channel?.country)} • {(channel?.categories || []).map((c) => t(`cat.${c}`)).join(' • ')}
               </span>
             </div>
           </div>
@@ -347,7 +372,7 @@ export function VideoPlayerView({
           {channel?.streams && channel.streams.length > 1 && (
             <div className="tv-osd-sources-hud">
               <span style={{ fontSize: '15px', color: '#94a3b8', fontWeight: 600 }}>
-                Available Sources ({channel.streams.length}):
+                {t('player.sources', { n: channel.streams.length })}
               </span>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                 {channel.streams.map((s, idx) => {
@@ -358,51 +383,56 @@ export function VideoPlayerView({
                       className={`tv-source-pill ${isActive ? 'tv-source-pill-active' : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        showToast(`Switching to Source ${idx + 1} (${s.quality || 'HD'})...`);
+                        showToast(t('player.switching', { n: idx + 1, total: channel.streams.length }));
                         playerController.playStreamIndex(idx);
                         triggerOsd();
                       }}
                     >
                       {isActive && <span className="tv-source-dot" />}
-                      <span>Source {idx + 1}: {s.quality || 'HD'}</span>
+                      <span>{t('player.sourceLabel', { n: idx + 1, quality: s.quality || 'HD' })}</span>
                     </div>
                   );
                 })}
               </div>
               <span style={{ fontSize: '13px', color: '#38bdf8', marginLeft: '6px' }}>
-                (Use ◄ / ► on remote to switch source)
+                {t('player.switchHint')}
               </span>
             </div>
           )}
 
           <div className="tv-osd-info-pills" style={{ marginTop: '12px' }}>
-            <span className="tv-osd-pill">LIVE</span>
+            <span className="tv-osd-pill">{t('player.live')}</span>
             <span className="tv-osd-pill" style={{ color: '#38bdf8' }}>
               {streamInfo?.stream?.quality || channel?.bestQuality || 'HD'}
             </span>
             {streamInfo && streamInfo.total > 1 && (
               <span className="tv-osd-pill" style={{ color: '#10b981' }}>
-                Source {streamInfo.index + 1} of {streamInfo.total} Active
+                {t('player.sourceActive', { n: streamInfo.index + 1, total: streamInfo.total })}
               </span>
             )}
           </div>
 
           <div className="tv-osd-hints">
             <span>
-              <span className="tv-remote-key">OK / INFO</span> {isFavorite ? 'Remove Favorite' : 'Add to Favorites'}
+              <span className="tv-remote-key">OK / INFO</span> {isFavorite ? t('hint.removeFav') : t('hint.addFav')}
             </span>
             <span>
-              <span className="tv-remote-key">▲ / ▼</span> Change Channel
+              <span className="tv-remote-key">▲ / ▼</span> {t('hint.changeChannel')}
             </span>
             <span>
-              <span className="tv-remote-key">◄ / ►</span> Switch Source (1 of {channel?.streams?.length || 1})
+              <span className="tv-remote-key">◄ / ►</span> {t('hint.switchSource', { n: channel?.streams?.length || 1 })}
             </span>
             <span>
-              <span className="tv-remote-key">BACK</span> Return to Guide
+              <span className="tv-remote-key">{t('key.back')}</span> {t('hint.backToGuide')}
             </span>
           </div>
         </div>
       </div>
+
+      {/* Screen-Off / Audio-Only Overlay */}
+      {isAudioOnly && (
+        <AudioOnlyOverlay channel={channel} onWake={() => setIsAudioOnly(false)} />
+      )}
     </div>
   );
 }

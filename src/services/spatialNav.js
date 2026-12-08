@@ -94,8 +94,21 @@ class SpatialNav {
   /**
    * Move focus directionally: 'UP', 'DOWN', 'LEFT', 'RIGHT'
    */
+  /**
+   * Right-to-left layouts (Arabic) mirror the screen, so the remote's Left and Right are
+   * swapped to keep matching what is on screen. A section marked dir="ltr" keeps its layout.
+   */
+  isRtlAt(el) {
+    const owner = el && typeof el.closest === 'function' ? el.closest('[dir]') : null;
+    if (owner) return owner.getAttribute('dir') === 'rtl';
+    return typeof document !== 'undefined' && Boolean(document.documentElement) && document.documentElement.dir === 'rtl';
+  }
+
   move(direction) {
     const activeEl = document.activeElement;
+    if ((direction === 'LEFT' || direction === 'RIGHT') && this.isRtlAt(activeEl)) {
+      direction = direction === 'LEFT' ? 'RIGHT' : 'LEFT';
+    }
     const currentScope = this.getCurrentScope();
 
     // 1. MODAL NAVIGATION (Focus trapped inside modal)
@@ -118,8 +131,52 @@ class SpatialNav {
       return this.handleHeaderMove(direction, activeEl);
     }
 
+    if (zone === 'vod_hero') {
+      return this.handleHeroMove(direction, activeEl);
+    }
+
     // Fallback if focus is not in any recognized zone
     return this.focusFirst();
+  }
+
+  getGridColumns(activeEl) {
+    if (activeEl && typeof activeEl.closest === 'function' && activeEl.closest('.tv-sports-grid')) {
+      return 2;
+    }
+    const navId = activeEl?.getAttribute('data-nav-id') || '';
+    if (navId.startsWith('match-')) {
+      return 2;
+    }
+    return 5;
+  }
+
+  /**
+   * A screen with several grids of different widths marks each with data-nav-columns.
+   * Up/Down then move by rows inside the grid and step to the neighbouring grid at its edges.
+   * @returns {boolean|null} null when the card is not inside such a grid
+   */
+  handleSectionedGridMove(direction, activeEl, cards) {
+    const section = typeof activeEl.closest === 'function' ? activeEl.closest('[data-nav-columns]') : null;
+    if (!section || (direction !== 'UP' && direction !== 'DOWN')) return null;
+    const columns = Number(section.getAttribute('data-nav-columns')) || 1;
+    const sectionCards = cards.filter((card) => section.contains(card));
+    const pos = sectionCards.indexOf(activeEl);
+    const first = cards.indexOf(sectionCards[0]);
+    const last = cards.indexOf(sectionCards[sectionCards.length - 1]);
+
+    if (direction === 'DOWN') {
+      if (pos + columns < sectionCards.length) return this.focus(sectionCards[pos + columns]);
+      // Not on the last row yet: drop to the last card of this grid.
+      const lastRowStart = sectionCards.length - (sectionCards.length % columns || columns);
+      if (pos < lastRowStart) return this.focus(sectionCards[sectionCards.length - 1]);
+      this.emitLoadMore();
+      if (last + 1 < cards.length) return this.focus(cards[last + 1]);
+      return true;
+    }
+
+    if (pos >= columns) return this.focus(sectionCards[pos - columns]);
+    if (first > 0) return this.focus(cards[first - 1]);
+    return null; // top grid: fall back to the usual move into categories or header
   }
 
   handleGridMove(direction, activeEl) {
@@ -131,7 +188,10 @@ class SpatialNav {
       return this.focus(cards[0]);
     }
 
-    const COLUMNS = 5;
+    const sectioned = this.handleSectionedGridMove(direction, activeEl, cards);
+    if (sectioned !== null) return sectioned;
+
+    const COLUMNS = this.getGridColumns(activeEl);
 
     switch (direction) {
       case 'RIGHT':
@@ -166,15 +226,55 @@ class SpatialNav {
         if (idx >= COLUMNS) {
           return this.focus(cards[idx - COLUMNS]);
         }
-        // Top row of channels (idx < 5): Transition UP into Categories
+        // Top row of channels / cards: Transition UP into Hero or Categories or Header
+        const heroPlay = document.querySelector('[data-nav-id="btn-hero-play"]');
+        if (heroPlay && heroPlay.offsetParent !== null) {
+          return this.focus(heroPlay);
+        }
         const activeCat = document.querySelector('.tv-category-pill.active') ||
                           document.querySelector('[data-nav-zone="categories"]');
-        if (activeCat) {
+        if (activeCat && activeCat.offsetParent !== null) {
           return this.focus(activeCat);
+        }
+        // In sports center or views without categories, transition straight to active header tab
+        const activeTab = document.querySelector('.tv-platform-tab.active') ||
+                          document.querySelector('[data-nav-zone="header"]');
+        if (activeTab) {
+          return this.focus(activeTab);
         }
         return true;
       }
 
+      default:
+        return false;
+    }
+  }
+
+  handleHeroMove(direction, activeEl) {
+    const heroBtns = Array.from(document.querySelectorAll('[data-nav-zone="vod_hero"]'));
+    const idx = heroBtns.indexOf(activeEl);
+
+    switch (direction) {
+      case 'RIGHT':
+        if (idx < heroBtns.length - 1) return this.focus(heroBtns[idx + 1]);
+        return true;
+      case 'LEFT':
+        if (idx > 0) return this.focus(heroBtns[idx - 1]);
+        return true;
+      case 'UP': {
+        const activeCat = document.querySelector('.tv-category-pill.active') ||
+                          document.querySelector('[data-nav-zone="categories"]');
+        if (activeCat) return this.focus(activeCat);
+        const activeTab = document.querySelector('.tv-platform-tab.active') ||
+                          document.querySelector('[data-nav-zone="header"]');
+        if (activeTab) return this.focus(activeTab);
+        return true;
+      }
+      case 'DOWN': {
+        const firstCard = document.querySelector('[data-nav-zone="grid"]');
+        if (firstCard) return this.focus(firstCard);
+        return true;
+      }
       default:
         return false;
     }
@@ -203,10 +303,15 @@ class SpatialNav {
         return true;
 
       case 'DOWN': {
+        // In VOD view, transition DOWN into hero button first if available
+        const heroPlay = document.querySelector('[data-nav-id="btn-hero-play"]');
+        if (heroPlay && heroPlay.offsetParent !== null) {
+          return this.focus(heroPlay);
+        }
         // Transition DOWN into Channel Grid
         if (this.lastFocusedChannelId) {
           const lastEl = document.querySelector(`[data-nav-id="${this.lastFocusedChannelId}"]`);
-          if (lastEl) return this.focus(lastEl);
+          if (lastEl && lastEl.offsetParent !== null) return this.focus(lastEl);
         }
         const firstCard = document.querySelector('[data-nav-zone="grid"]');
         if (firstCard) {
@@ -216,7 +321,7 @@ class SpatialNav {
       }
 
       case 'UP': {
-        // Transition UP into Header
+        // Transition UP into Header (prefer country button or active tab)
         const countryBtn = document.querySelector('[data-nav-id="btn-country"]') ||
                            document.querySelector('[data-nav-zone="header"]');
         if (countryBtn) {
@@ -256,8 +361,18 @@ class SpatialNav {
         // Transition DOWN into active category pill
         const activeCat = document.querySelector('.tv-category-pill.active') ||
                           document.querySelector('[data-nav-zone="categories"]');
-        if (activeCat) {
+        if (activeCat && activeCat.offsetParent !== null) {
           return this.focus(activeCat);
+        }
+        // If in VOD without categories, check hero
+        const heroPlay = document.querySelector('[data-nav-id="btn-hero-play"]');
+        if (heroPlay && heroPlay.offsetParent !== null) {
+          return this.focus(heroPlay);
+        }
+        // If in Sports Center or other view without categories, jump directly into first grid card
+        const firstGrid = document.querySelector('[data-nav-zone="grid"]');
+        if (firstGrid) {
+          return this.focus(firstGrid);
         }
         return true;
       }

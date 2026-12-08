@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Heart, Radio } from 'lucide-react';
 import { storageService } from '../services/storageService.js';
+import { countryName } from '../i18n.js';
 
 export function ChannelCard({ channel, onPlay, isFavorite, onToggleFavorite }) {
   const [logoError, setLogoError] = useState(false);
@@ -104,7 +105,7 @@ export function ChannelCard({ channel, onPlay, isFavorite, onToggleFavorite }) {
             {channel.name}
           </span>
           <span style={{ fontSize: '13px', color: '#94a3b8' }}>
-            {channel.flag || '📺'} {channel.countryName || channel.country || ''}
+            {channel.flag || '📺'} {countryName(channel.country, channel.countryName || channel.country || '')}
           </span>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChannelCard } from './ChannelCard.jsx';
 import { Tv, HeartOff } from 'lucide-react';
+import { t } from '../i18n.js';
 
 export function ChannelGrid({
   channels,
@@ -24,7 +25,7 @@ export function ChannelGrid({
         }}
       >
         <div className="tv-spinner" />
-        <span style={{ color: '#94a3b8', fontSize: '20px' }}>Loading channels...</span>
+        <span style={{ color: '#94a3b8', fontSize: '20px' }}>{t('grid.loading')}</span>
       </div>
     );
   }
@@ -45,16 +46,16 @@ export function ChannelGrid({
         {category === 'favorites' ? (
           <>
             <HeartOff size={64} color="#64748b" />
-            <h3 style={{ fontSize: '24px', color: '#f8fafc' }}>No Favorite Channels Yet</h3>
+            <h3 style={{ fontSize: '24px', color: '#f8fafc' }}>{t('grid.noFavTitle')}</h3>
             <p style={{ fontSize: '16px' }}>
-              Browse any category and press Enter or Info on a channel to add it to your favorites.
+              {t('grid.noFavText')}
             </p>
           </>
         ) : (
           <>
             <Tv size={64} color="#64748b" />
-            <h3 style={{ fontSize: '24px', color: '#f8fafc' }}>No Channels Found</h3>
-            <p style={{ fontSize: '16px' }}>Try selecting another category or clearing search filters.</p>
+            <h3 style={{ fontSize: '24px', color: '#f8fafc' }}>{t('grid.emptyTitle')}</h3>
+            <p style={{ fontSize: '16px' }}>{t('grid.emptyText')}</p>
           </>
         )}
       </div>
@@ -76,7 +77,7 @@ export function ChannelGrid({
       </div>
       {totalCount > channels.length && (
         <div style={{ textAlign: 'center', padding: '24px 0 16px', color: '#94a3b8', fontSize: '16px' }}>
-          Showing {channels.length} of {totalCount} channels • Navigate down to load more
+          {t('grid.showing', { shown: channels.length, total: totalCount })}
         </div>
       )}
     </div>

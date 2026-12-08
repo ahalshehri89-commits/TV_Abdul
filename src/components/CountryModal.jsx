@@ -3,6 +3,7 @@ import { catalogService } from '../services/catalogService.js';
 import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
 import { spatialNav } from '../services/spatialNav.js';
 import { Globe, X, Check } from 'lucide-react';
+import { t, countryName } from '../i18n.js';
 
 export function CountryModal({ activeCountry, onSelectCountry, onClose }) {
   const countries = catalogService.getCountries();
@@ -84,10 +85,7 @@ export function CountryModal({ activeCountry, onSelectCountry, onClose }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <Globe size={32} color="#38bdf8" />
             <div>
-              <h2 style={{ fontSize: '28px', color: '#ffffff', fontWeight: 700 }}>Filter by Country / Region</h2>
-              <p style={{ color: '#94a3b8', fontSize: '15px' }}>
-                Use remote arrows to navigate and press Enter to select a country
-              </p>
+              <h2 style={{ fontSize: '28px', color: '#ffffff', fontWeight: 700 }}>{t('country.title')}</h2>
             </div>
           </div>
           <button
@@ -99,7 +97,7 @@ export function CountryModal({ activeCountry, onSelectCountry, onClose }) {
             onClick={onClose}
           >
             <X size={18} />
-            <span>Close (Back)</span>
+            <span>{t('country.close')}</span>
           </button>
         </div>
 
@@ -135,7 +133,7 @@ export function CountryModal({ activeCountry, onSelectCountry, onClose }) {
                   borderRadius: '14px',
                   color: '#ffffff',
                   cursor: 'pointer',
-                  textAlign: 'left'
+                  textAlign: 'start'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
@@ -150,10 +148,10 @@ export function CountryModal({ activeCountry, onSelectCountry, onClose }) {
                         textOverflow: 'ellipsis'
                       }}
                     >
-                      {c.name}
+                      {c.code === 'all' ? t('country.all') : countryName(c.code, c.name)}
                     </div>
                     <div style={{ fontSize: '13px', color: '#94a3b8' }}>
-                      {c.count} {c.count === 1 ? 'channel' : 'channels'}
+                      {t('settings.channels', { n: c.count })}
                     </div>
                   </div>
                 </div>
