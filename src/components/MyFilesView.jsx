@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Film, Folder, HardDrive, Image as ImageIcon, Usb } from 'lucide-react';
+import { Film, Folder, HardDrive, Image as ImageIcon, Network, Plus, Usb } from 'lucide-react';
 import { fileBrowserService, filterVisible, findSubtitlesFor, formatFileSize } from '../services/fileBrowserService.js';
 import { storageService } from '../services/storageService.js';
 import { spatialNav } from '../services/spatialNav.js';
 import { ImageViewer } from './ImageViewer.jsx';
+import { NetworkFolderDialog } from './NetworkFolderDialog.jsx';
+import { t } from '../i18n.js';
 
 const PAGE_SIZE = 100;
 
@@ -16,7 +18,8 @@ export function resumeKeyForFile(entry) {
 }
 
 /**
- * "My Files": browse USB drives connected to the TV and open videos and pictures.
+ * "My Files": browse USB drives connected to the TV and network folders shared from a
+ * computer, and open videos and pictures.
  *
  * onPlayFile(item) is called with a FilePlayerView item.
  * backHandlerRef.current is set to a function that handles BACK and returns true when it
@@ -24,16 +27,16 @@ export function resumeKeyForFile(entry) {
  */
 export function MyFilesView({ onPlayFile, backHandlerRef }) {
   const [stack, setStack] = useState(memory.stack);
-  const [drives, setDrives] = useState([]);
+  const [sources, setSources] = useState([]);
   const [entries, setEntries] = useState([]);
   const [allEntries, setAllEntries] = useState([]);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [errorText, setErrorText] = useState('');
   const [viewer, setViewer] = useState(null); // null | { images, startIndex }
+  const [dialogOpen, setDialogOpen] = useState(false);
   const loadIdRef = useRef(0);
 
-  const available = fileBrowserService.isAvailable();
   const current = stack[stack.length - 1] || null;
 
   const load = useCallback(async (targetStack) => {
@@ -43,16 +46,12 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
     try {
       const found = await fileBrowserService.listDrives();
       if (loadId !== loadIdRef.current) return;
-      setDrives(found);
+      setSources(found);
 
       let effective = targetStack;
-      // A remembered folder on a drive that has been unplugged falls back to the root.
-      if (effective.length > 0 && !found.some((d) => d.label === effective[0].path)) effective = [];
-      // With a single drive there is nothing to choose, so open it directly.
-      if (effective.length === 0 && found.length === 1) {
-        effective = [{ path: found[0].label, name: found[0].name }];
-      }
-      if (effective !== targetStack) {
+      // A remembered folder on a source that is gone (drive unplugged, folder removed) falls back to the top.
+      if (effective.length > 0 && !found.some((d) => d.label === effective[0].path)) {
+        effective = [];
         memory.stack = effective;
         setStack(effective);
       }
@@ -70,7 +69,7 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
     } catch (e) {
       if (loadId !== loadIdRef.current) return;
       console.warn('[files] load failed:', e && e.message);
-      setErrorText((e && e.message) || 'Cannot read this folder.');
+      setErrorText((e && e.message) || '');
       setStatus('error');
     }
   }, []);
@@ -82,14 +81,14 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
 
   // Put the highlight back where it was (or on the first card) once a listing is shown.
   useEffect(() => {
-    if (status !== 'ready' || viewer) return;
+    if (status !== 'ready' || viewer || dialogOpen) return undefined;
     const timer = setTimeout(() => {
       if (memory.focusId && spatialNav.focus(memory.focusId)) return;
       const first = document.querySelector('.tv-files-grid [data-nav-zone="grid"]');
       if (first) spatialNav.focus(first);
     }, 60);
     return () => clearTimeout(timer);
-  }, [status, stack, viewer]);
+  }, [status, stack, viewer, dialogOpen]);
 
   useEffect(() => {
     return spatialNav.onLoadMore(() => setLimit((prev) => (prev < entries.length ? prev + PAGE_SIZE : prev)));
@@ -108,8 +107,7 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
   useEffect(() => {
     if (!backHandlerRef) return undefined;
     backHandlerRef.current = () => {
-      const canChooseDrive = drives.length > 1;
-      if (stack.length > 1 || (stack.length === 1 && canChooseDrive)) {
+      if (stack.length > 0) {
         const leaving = stack[stack.length - 1];
         navigate(stack.slice(0, -1), leaving.cardId || null);
         return true;
@@ -120,7 +118,7 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
     return () => {
       backHandlerRef.current = null;
     };
-  }, [backHandlerRef, stack, drives.length, navigate]);
+  }, [backHandlerRef, stack, navigate]);
 
   const openEntry = (entry, cardId) => {
     memory.focusId = cardId;
@@ -140,67 +138,80 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
     }
   };
 
+  const closeDialog = (changed) => {
+    setDialogOpen(false);
+    memory.focusId = 'files-add-network';
+    if (changed) load(memory.stack);
+    else setTimeout(() => spatialNav.focus('files-add-network'), 60);
+  };
+
   const resumeMap = storageService.getResumeMap();
   const shown = entries.slice(0, limit);
 
+  const emptyState = (icon, title, text, extra) => (
+    <div className="tv-files-empty">
+      {icon}
+      <h3>{title}</h3>
+      {text && <p>{text}</p>}
+      {extra}
+    </div>
+  );
+
   let body;
-  if (!available) {
-    body = (
-      <div className="tv-files-empty">
-        <Usb size={72} color="#475569" />
-        <h3>My Files works on the TV</h3>
-        <p>Plug a USB drive into the TV to browse your videos and pictures here.</p>
-      </div>
-    );
-  } else if (status === 'loading') {
+  if (status === 'loading') {
     body = (
       <div className="tv-files-empty">
         <div className="tv-spinner" />
       </div>
     );
   } else if (status === 'error') {
-    body = (
-      <div className="tv-files-empty">
-        <Usb size={72} color="#ef4444" />
-        <h3>This folder can't be opened</h3>
-        <p>{errorText}</p>
-      </div>
-    );
-  } else if (drives.length === 0) {
-    body = (
-      <div className="tv-files-empty">
-        <Usb size={72} color="#475569" />
-        <h3>No USB drive connected</h3>
-        <p>Plug a drive into the TV's USB port. It appears here automatically.</p>
-        <p className="tv-files-hint">The TV reads exFAT, FAT32 and NTFS drives.</p>
-      </div>
-    );
+    body = emptyState(<Usb size={72} color="#ef4444" />, t('files.errorTitle'), errorText);
   } else if (stack.length === 0) {
+    // Top level: USB drives, network folders, and the card that adds a network folder.
     body = (
-      <div className="tv-files-grid">
-        {drives.map((drive, idx) => (
+      <>
+        <div className="tv-files-grid">
+          {sources.map((source, idx) => (
+            <div
+              key={source.label}
+              className="tv-file-card"
+              tabIndex={0}
+              data-nav="true"
+              data-nav-zone="grid"
+              data-nav-id={`drive-${idx}`}
+              onClick={() => {
+                memory.focusId = `drive-${idx}`;
+                navigate([{ path: source.label, name: source.name, cardId: `drive-${idx}` }]);
+              }}
+            >
+              {source.kind === 'network' ? <Network size={56} color="#a78bfa" /> : <HardDrive size={56} color="#38bdf8" />}
+              <div className="tv-file-card-name">{source.name}</div>
+              <div className="tv-file-card-meta">{source.kind === 'network' ? t('files.network') : 'USB'}</div>
+            </div>
+          ))}
           <div
-            key={drive.label}
-            className="tv-file-card"
+            className="tv-file-card tv-file-card-add"
             tabIndex={0}
             data-nav="true"
             data-nav-zone="grid"
-            data-nav-id={`drive-${idx}`}
-            onClick={() => navigate([{ path: drive.label, name: drive.name, cardId: `drive-${idx}` }])}
+            data-nav-id="files-add-network"
+            onClick={() => setDialogOpen(true)}
           >
-            <HardDrive size={56} color="#38bdf8" />
-            <div className="tv-file-card-name">{drive.name}</div>
+            <Plus size={48} color="#38bdf8" />
+            <div className="tv-file-card-name">{t('files.addNetwork')}</div>
           </div>
-        ))}
-      </div>
+        </div>
+        {sources.length === 0 &&
+          emptyState(
+            <Usb size={64} color="#475569" />,
+            fileBrowserService.isAvailable() ? t('files.noDriveTitle') : t('files.tvOnlyTitle'),
+            fileBrowserService.isAvailable() ? t('files.noDriveText') : t('files.tvOnlyText'),
+            fileBrowserService.isAvailable() ? <p className="tv-files-hint">{t('files.formats')}</p> : null
+          )}
+      </>
     );
   } else if (entries.length === 0) {
-    body = (
-      <div className="tv-files-empty">
-        <Folder size={72} color="#475569" />
-        <h3>No videos or pictures in this folder</h3>
-      </div>
-    );
+    body = emptyState(<Folder size={72} color="#475569" />, t('files.emptyFolder'));
   } else {
     body = (
       <div className="tv-files-grid">
@@ -243,23 +254,18 @@ export function MyFilesView({ onPlayFile, backHandlerRef }) {
     <div className="tv-files-view">
       <div className="tv-files-header">
         <Usb size={24} color="#38bdf8" />
-        <span className="tv-files-crumb">My Files</span>
+        <span className="tv-files-crumb">{t('files.title')}</span>
         {stack.map((level) => (
           <React.Fragment key={level.path}>
             <span className="tv-files-crumb-sep">›</span>
             <span className="tv-files-crumb">{level.name}</span>
           </React.Fragment>
         ))}
-        {status === 'ready' && current && <span className="tv-files-count">{entries.length} items</span>}
+        {status === 'ready' && current && <span className="tv-files-count">{t('files.items', { n: entries.length })}</span>}
       </div>
       {body}
-      {viewer && (
-        <ImageViewer
-          images={viewer.images}
-          startIndex={viewer.startIndex}
-          onClose={() => setViewer(null)}
-        />
-      )}
+      {viewer && <ImageViewer images={viewer.images} startIndex={viewer.startIndex} onClose={() => setViewer(null)} />}
+      {dialogOpen && <NetworkFolderDialog onClose={closeDialog} />}
     </div>
   );
 }

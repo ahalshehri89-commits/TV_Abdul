@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import {
   classifyFile,
   filterVisible,
@@ -6,7 +6,11 @@ import {
   formatFileSize,
   naturalCompare,
   sortEntries,
-  fileBrowserService
+  fileBrowserService,
+  normalizeServerUrl,
+  makeNetworkPath,
+  parseNetworkPath,
+  networkFileUrl
 } from '../src/services/fileBrowserService.js';
 
 const file = (name, extra = {}) => ({ name, path: `usb/${name}`, uri: `file:///usb/${name}`, isDirectory: false, size: 10, kind: classifyFile(name), ...extra });
@@ -91,7 +95,7 @@ describe('fileBrowserService on the TV filesystem API', () => {
         }
       }
     };
-    expect(await fileBrowserService.listDrives()).toEqual([{ label: 'removable_sda1', name: 'USB 1' }]);
+    expect(await fileBrowserService.listDrives()).toEqual([{ label: 'removable_sda1', name: 'USB 1', kind: 'usb' }]);
   });
 
   it('lists a folder and reads a subtitle file', async () => {
@@ -114,5 +118,70 @@ describe('fileBrowserService on the TV filesystem API', () => {
   it('turns a filesystem error into a rejected promise', async () => {
     global.window = { tizen: { filesystem: { resolve: (path, ok, fail) => fail({ message: 'NotFoundError' }) } } };
     await expect(fileBrowserService.listAll('gone')).rejects.toThrow('NotFoundError');
+  });
+});
+
+describe('network folders', () => {
+  let store;
+  beforeEach(() => {
+    store = {};
+    global.localStorage = {
+      getItem: (key) => (key in store ? store[key] : null),
+      setItem: (key, value) => {
+        store[key] = String(value);
+      },
+      removeItem: (key) => delete store[key]
+    };
+  });
+  afterEach(() => {
+    delete global.fetch;
+    delete global.localStorage;
+  });
+
+  it('normalises typed addresses', () => {
+    expect(normalizeServerUrl('192.168.1.20:8090')).toBe('http://192.168.1.20:8090');
+    expect(normalizeServerUrl('http://192.168.1.20:8090/')).toBe('http://192.168.1.20:8090');
+    expect(normalizeServerUrl('not an address')).toBeNull();
+    expect(normalizeServerUrl('')).toBeNull();
+  });
+
+  it('builds and splits network paths and file addresses', () => {
+    const p = makeNetworkPath('http://h:8090', 'Series/Season 1');
+    expect(parseNetworkPath(p)).toEqual({ server: 'http://h:8090', relative: 'Series/Season 1' });
+    expect(parseNetworkPath('removable_sda1/x')).toBeNull();
+    expect(networkFileUrl('http://h:8090', 'Series/Ep #1.mkv')).toBe('http://h:8090/files/Series/Ep%20%231.mkv');
+  });
+
+  it('adds a folder only when a TV_Abdul media server answers', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ server: 'tvabdul-media', name: 'Videos' }) });
+    expect(await fileBrowserService.addNetworkFolder('192.168.1.20:8090')).toEqual({ ok: true, folder: { url: 'http://192.168.1.20:8090', name: 'Videos' } });
+    expect(fileBrowserService.getNetworkFolders()).toHaveLength(1);
+
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ hello: 'world' }) });
+    expect((await fileBrowserService.addNetworkFolder('192.168.1.30')).code).toBe('unreachable');
+    global.fetch = vi.fn().mockRejectedValue(new Error('refused'));
+    expect((await fileBrowserService.addNetworkFolder('192.168.1.40')).code).toBe('unreachable');
+    expect((await fileBrowserService.addNetworkFolder('???')).code).toBe('invalid');
+    expect(fileBrowserService.getNetworkFolders()).toHaveLength(1);
+
+    fileBrowserService.removeNetworkFolder('http://192.168.1.20:8090');
+    expect(fileBrowserService.getNetworkFolders()).toHaveLength(0);
+  });
+
+  it('lists network folders next to USB drives and browses them', async () => {
+    store['freetv:network_folders'] = JSON.stringify([{ url: 'http://h:8090', name: 'Videos' }]);
+    const drives = await fileBrowserService.listDrives();
+    expect(drives).toEqual([{ label: 'net:http://h:8090|', name: 'Videos', kind: 'network', server: 'http://h:8090' }]);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ entries: [{ name: 'Film.mkv', isDirectory: false, size: 5 }, { name: 'Series', isDirectory: true, size: 0 }] })
+    });
+    const entries = await fileBrowserService.listAll('net:http://h:8090|Movies');
+    expect(global.fetch.mock.calls[0][0]).toBe('http://h:8090/tvabdul/list?path=Movies');
+    expect(entries.map((e) => [e.name, e.kind, e.path, e.uri])).toEqual([
+      ['Series', 'folder', 'net:http://h:8090|Movies/Series', 'http://h:8090/files/Movies/Series'],
+      ['Film.mkv', 'video', 'net:http://h:8090|Movies/Film.mkv', 'http://h:8090/files/Movies/Film.mkv']
+    ]);
   });
 });

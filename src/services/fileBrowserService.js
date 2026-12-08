@@ -1,8 +1,15 @@
 /**
  * TV_Abdul: FileBrowserService
- * Read-only browsing of USB drives connected to the TV, through the Tizen filesystem API.
+ * Read-only browsing of USB drives connected to the TV (Tizen filesystem API) and of
+ * network folders shared by scripts/media-server/serve-folder.js on a computer at home.
  * Nothing here writes, renames or deletes.
+ *
+ * Paths: a USB path is the Tizen path ("removable_sda1/Films"); a network path is
+ * "net:<server address>|<folder inside the share>".
  */
+
+const NETWORK_KEY = 'freetv:network_folders';
+const NETWORK_TIMEOUT_MS = 8000;
 
 const VIDEO_EXTENSIONS = new Set(['mp4', 'mkv', 'avi', 'mov', 'm4v', 'ts', 'm2ts', 'mpg', 'mpeg', 'wmv', 'webm', 'flv', '3gp']);
 const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp']);
@@ -80,6 +87,45 @@ export function formatFileSize(bytes) {
   return `${value >= 100 || exponent === 0 ? Math.round(value) : value.toFixed(1)} ${units[exponent]}`;
 }
 
+/** Normalise a typed address: add http://, drop a trailing slash. Null if unusable. */
+export function normalizeServerUrl(input) {
+  let value = String(input || '').trim();
+  if (!value) return null;
+  if (!/^https?:\/\//i.test(value)) value = `http://${value}`;
+  value = value.replace(/\/+$/, '');
+  return /^https?:\/\/[^\s/?#]+(:\d+)?$/i.test(value) ? value : null;
+}
+
+/** Build a network path and split one back into its server and folder. */
+export function makeNetworkPath(server, relative = '') {
+  return `net:${server}|${relative}`;
+}
+
+export function parseNetworkPath(value) {
+  const match = /^net:(.+?)\|(.*)$/.exec(String(value || ''));
+  return match ? { server: match[1], relative: match[2] } : null;
+}
+
+/** Address of a file in a network share, each folder name encoded separately. */
+export function networkFileUrl(server, relative) {
+  return `${server}/files/${relative.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS) : null;
+  try {
+    const response = await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    if (!response.ok) throw new Error(`the server answered ${response.status}`);
+    return response;
+  } catch (error) {
+    if (error && error.name === 'AbortError') throw new Error('the computer did not answer');
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function getFilesystem() {
   return typeof window !== 'undefined' && window.tizen && window.tizen.filesystem ? window.tizen.filesystem : null;
 }
@@ -97,8 +143,47 @@ function toEntry(file) {
 }
 
 class FileBrowserService {
+  /** True on the TV (USB access); network folders work anywhere. */
   isAvailable() {
     return Boolean(getFilesystem());
+  }
+
+  getNetworkFolders() {
+    try {
+      const data = localStorage.getItem(NETWORK_KEY);
+      return data ? JSON.parse(data) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  saveNetworkFolders(list) {
+    try {
+      localStorage.setItem(NETWORK_KEY, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  /**
+   * Add a network folder after checking that a TV_Abdul media server answers there.
+   * @returns {Promise<{ok: boolean, code?: 'invalid'|'unreachable', folder?: {url, name}}>}
+   */
+  async addNetworkFolder(input) {
+    const url = normalizeServerUrl(input);
+    if (!url) return { ok: false, code: 'invalid' };
+    try {
+      const response = await fetchWithTimeout(`${url}/tvabdul/info`);
+      const info = await response.json();
+      if (!info || info.server !== 'tvabdul-media') return { ok: false, code: 'unreachable' };
+      const folder = { url, name: String(info.name || url) };
+      this.saveNetworkFolders([...this.getNetworkFolders().filter((f) => f.url !== url), folder]);
+      return { ok: true, folder };
+    } catch (e) {
+      return { ok: false, code: 'unreachable' };
+    }
+  }
+
+  removeNetworkFolder(url) {
+    this.saveNetworkFolders(this.getNetworkFolders().filter((f) => f.url !== url));
   }
 
   /**
@@ -106,6 +191,16 @@ class FileBrowserService {
    * @returns {Promise<Array<{label: string, name: string}>>}
    */
   listDrives() {
+    const network = this.getNetworkFolders().map((folder) => ({
+      label: makeNetworkPath(folder.url, ''),
+      name: folder.name,
+      kind: 'network',
+      server: folder.url
+    }));
+    return this.listUsbDrives().then((usb) => [...usb, ...network]);
+  }
+
+  listUsbDrives() {
     const fs = getFilesystem();
     if (!fs) return Promise.resolve([]);
     return new Promise((resolve) => {
@@ -114,7 +209,7 @@ class FileBrowserService {
           (storages) => {
             const drives = (storages || [])
               .filter((s) => s.type === 'EXTERNAL' && s.state === 'MOUNTED')
-              .map((s, index) => ({ label: s.label, name: `USB ${index + 1}` }));
+              .map((s, index) => ({ label: s.label, name: `USB ${index + 1}`, kind: 'usb' }));
             resolve(drives);
           },
           (err) => {
@@ -149,6 +244,8 @@ class FileBrowserService {
    * @param {string} path a drive label or a folder path returned by a previous listing
    */
   async listAll(path) {
+    const network = parseNetworkPath(path);
+    if (network) return this.listNetwork(network.server, network.relative);
     const dir = await this.resolve(path);
     const files = await new Promise((resolve, reject) => {
       try {
@@ -164,7 +261,30 @@ class FileBrowserService {
    * Read a small file fully (used for subtitles).
    * @returns {Promise<Uint8Array>}
    */
+  async listNetwork(server, relative) {
+    const response = await fetchWithTimeout(`${server}/tvabdul/list?path=${encodeURIComponent(relative)}`);
+    const data = await response.json();
+    const entries = (data.entries || []).map((entry) => {
+      const childPath = relative ? `${relative}/${entry.name}` : entry.name;
+      return {
+        name: entry.name,
+        path: makeNetworkPath(server, childPath),
+        uri: networkFileUrl(server, childPath),
+        isDirectory: Boolean(entry.isDirectory),
+        size: entry.isDirectory ? 0 : Number(entry.size) || 0,
+        kind: entry.isDirectory ? 'folder' : classifyFile(entry.name)
+      };
+    });
+    return sortEntries(entries);
+  }
+
   async readBytes(path) {
+    const network = parseNetworkPath(path);
+    if (network) {
+      const response = await fetchWithTimeout(networkFileUrl(network.server, network.relative));
+      const buffer = await response.arrayBuffer();
+      return new Uint8Array(buffer.slice(0, MAX_SUBTITLE_BYTES));
+    }
     const file = await this.resolve(path);
     const size = Math.min(Number(file.fileSize) || 0, MAX_SUBTITLE_BYTES);
     return new Promise((resolve, reject) => {
