@@ -6,10 +6,19 @@
 
 ## Screenshots
 
-Captured from the v2.1 build at the TV's 1920x1080 resolution.
+Captured from the current build at the TV's 1920x1080 resolution (8 December 2026).
 
 | Live TV | Movies & Series |
 | :---: | :---: |
+| ![Live TV channel guide](screenshots/01_live_tv.png) | ![Movies and series catalog](screenshots/02_movies_and_series.png) |
+| **Sports** | **My Files** |
+| ![Sports screen with merged sports channels](screenshots/03_match_centre.png) | ![My Files with the network folder option](screenshots/04_my_files.png) |
+| **Arabic interface** | |
+| ![Movies and series in the Arabic right-to-left interface](screenshots/05_arabic_interface.png) | |
+
+My Files is shown as it appears in a desktop browser; on the TV it lists the connected USB drive and any network folders.
+
+---: | :---: |
 | ![Live TV channel guide](screenshots/01_live_tv.png) | ![Movies and series catalog](screenshots/02_movies_and_series.png) |
 | **Match Centre** | **My Files** |
 | ![Match centre with real fixtures](screenshots/03_match_centre.png) | ![My Files USB browser](screenshots/04_my_files.png) |
