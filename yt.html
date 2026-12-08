@@ -28,7 +28,8 @@
 
       Query: ?v=<videoId> | ?list=<playlistId>  [&index=<n>] [&start=<seconds>]
       Out (to parent):  { source: 'tvabdul-yt', type: 'ready' | 'tick' | 'error', ... }
-      In (from parent): { target: 'tvabdul-yt', cmd: 'play' | 'pause' | 'seek' | 'next' | 'prev', value? }
+      In (from parent): { target: 'tvabdul-yt', cmd: 'play' | 'pause' | 'seek' | 'next' | 'prev' | 'playAt', value? }
+      Out also: { type: 'playlist', ids: [videoId, ...] } once a playlist's videos are known
     -->
     <script>
       (function () {
@@ -41,6 +42,7 @@
         var start = Math.max(0, parseInt(params.get('start') || '0', 10) || 0);
         var index = Math.max(0, parseInt(params.get('index') || '0', 10) || 0);
         var player = null;
+        var sentPlaylistLength = -1;
 
         function send(message) {
           message.source = 'tvabdul-yt';
@@ -64,6 +66,11 @@
             index: player.getPlaylistIndex ? player.getPlaylistIndex() : -1,
             count: playlist ? playlist.length : 0
           });
+          // The episode list is sent once, and again only if it changes.
+          if (playlist && playlist.length !== sentPlaylistLength) {
+            sentPlaylistLength = playlist.length;
+            send({ type: 'playlist', ids: playlist });
+          }
         }
 
         window.onYouTubeIframeAPIReady = function () {
@@ -145,6 +152,9 @@
               break;
             case 'prev':
               player.previousVideo();
+              break;
+            case 'playAt':
+              if (typeof message.value === 'number' && message.value >= 0) player.playVideoAt(Math.floor(message.value));
               break;
             default:
               break;
