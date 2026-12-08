@@ -127,6 +127,14 @@ not yet proven on the TV say so.
   and contains channels; its channels appear under the "My Playlists" category.
 * **Quad view:** unchanged from v2.0 and never tested on the TV. It decodes in software.
 
+* **Private sports-channels playlist:** Sports screen -> "My sports channels". One M3U
+  address, entered on the TV (stored in localStorage key `freetv:sports_playlists`) or set at
+  build time as `VITE_SPORTS_PLAYLIST_URL` in `.env.local`; the TV entry wins. Only live
+  channels are kept (provider `/movie/` and `/series/` entries are dropped), the channels stay
+  on the Sports screen (they are not merged into Live TV), and Channel Up/Down zaps within the
+  list. The address is never logged or shown in full (`describePlaylistUrl`). Not yet tested
+  on the TV: whether a given provider's server answers the TV's request.
+
 ### Data pipeline
 * `.github/workflows/data.yml` runs daily (from the default branch only) and publishes
   `data/catalog.json` and `data/epg.json` to the `gh-pages` branch.
@@ -143,7 +151,8 @@ not yet proven on the TV say so.
   were measured). The player labels them and offers the Red key to open the YouTube app.
 * The classic Adel Imam plays are not on any approved owner channel, so they are not listed.
 * The network-folder source for My Files is not built.
-* Match cards are information only; `match.watch` is reserved for a channel link.
+* Match cards are information only; `match.watch` is reserved for a channel link. Linking a
+  match to a channel in the private sports playlist needs the playlist's channel names first.
 
 ### Development aids (`scripts/dev/`)
 * `deploy-tv.sh <TV_IP> [debug]` builds, signs, installs and launches the app.

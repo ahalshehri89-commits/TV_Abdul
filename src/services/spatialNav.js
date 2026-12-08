@@ -137,6 +137,35 @@ class SpatialNav {
     return 5;
   }
 
+  /**
+   * A screen with several grids of different widths marks each with data-nav-columns.
+   * Up/Down then move by rows inside the grid and step to the neighbouring grid at its edges.
+   * @returns {boolean|null} null when the card is not inside such a grid
+   */
+  handleSectionedGridMove(direction, activeEl, cards) {
+    const section = typeof activeEl.closest === 'function' ? activeEl.closest('[data-nav-columns]') : null;
+    if (!section || (direction !== 'UP' && direction !== 'DOWN')) return null;
+    const columns = Number(section.getAttribute('data-nav-columns')) || 1;
+    const sectionCards = cards.filter((card) => section.contains(card));
+    const pos = sectionCards.indexOf(activeEl);
+    const first = cards.indexOf(sectionCards[0]);
+    const last = cards.indexOf(sectionCards[sectionCards.length - 1]);
+
+    if (direction === 'DOWN') {
+      if (pos + columns < sectionCards.length) return this.focus(sectionCards[pos + columns]);
+      // Not on the last row yet: drop to the last card of this grid.
+      const lastRowStart = sectionCards.length - (sectionCards.length % columns || columns);
+      if (pos < lastRowStart) return this.focus(sectionCards[sectionCards.length - 1]);
+      this.emitLoadMore();
+      if (last + 1 < cards.length) return this.focus(cards[last + 1]);
+      return true;
+    }
+
+    if (pos >= columns) return this.focus(sectionCards[pos - columns]);
+    if (first > 0) return this.focus(cards[first - 1]);
+    return null; // top grid: fall back to the usual move into categories or header
+  }
+
   handleGridMove(direction, activeEl) {
     const cards = Array.from(document.querySelectorAll('[data-nav-zone="grid"]'));
     if (cards.length === 0) return false;
@@ -145,6 +174,9 @@ class SpatialNav {
     if (idx === -1) {
       return this.focus(cards[0]);
     }
+
+    const sectioned = this.handleSectionedGridMove(direction, activeEl, cards);
+    if (sectioned !== null) return sectioned;
 
     const COLUMNS = this.getGridColumns(activeEl);
 

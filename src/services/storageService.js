@@ -9,8 +9,11 @@ const STORAGE_KEYS = {
   LAST_CHANNEL: 'freetv:last_channel',
   SETTINGS: 'freetv:settings',
   CUSTOM_PLAYLISTS: 'freetv:custom_playlists',
-  RESUME: 'freetv:resume'
+  RESUME: 'freetv:resume',
+  SPORTS_PLAYLISTS: 'freetv:sports_playlists'
 };
+
+export { STORAGE_KEYS };
 
 const MAX_RESUME_ENTRIES = 300;
 const RESUME_MIN_SECONDS = 30;
@@ -175,38 +178,38 @@ class StorageService {
     this.saveResumePosition(key, 0, 0);
   }
 
-  getCustomPlaylists() {
+  getCustomPlaylists(key = STORAGE_KEYS.CUSTOM_PLAYLISTS) {
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.CUSTOM_PLAYLISTS);
+      const data = localStorage.getItem(key);
       return data ? JSON.parse(data) : [];
     } catch (e) {
       return [];
     }
   }
 
-  addCustomPlaylist(url) {
+  addCustomPlaylist(url, key = STORAGE_KEYS.CUSTOM_PLAYLISTS) {
     if (!url || typeof url !== 'string') return [];
     try {
-      let list = this.getCustomPlaylists();
+      let list = this.getCustomPlaylists(key);
       if (!list.includes(url)) {
         list.push(url.trim());
-        localStorage.setItem(STORAGE_KEYS.CUSTOM_PLAYLISTS, JSON.stringify(list));
+        localStorage.setItem(key, JSON.stringify(list));
       }
       return list;
     } catch (e) {
-      console.warn('Failed to add custom playlist:', e);
-      return this.getCustomPlaylists();
+      console.warn('Failed to add custom playlist');
+      return this.getCustomPlaylists(key);
     }
   }
 
-  removeCustomPlaylist(url) {
+  removeCustomPlaylist(url, key = STORAGE_KEYS.CUSTOM_PLAYLISTS) {
     try {
-      let list = this.getCustomPlaylists();
+      let list = this.getCustomPlaylists(key);
       list = list.filter((item) => item !== url);
-      localStorage.setItem(STORAGE_KEYS.CUSTOM_PLAYLISTS, JSON.stringify(list));
+      localStorage.setItem(key, JSON.stringify(list));
       return list;
     } catch (e) {
-      return this.getCustomPlaylists();
+      return this.getCustomPlaylists(key);
     }
   }
 }

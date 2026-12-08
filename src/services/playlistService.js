@@ -1,12 +1,18 @@
 /**
  * TV_Abdul: PlaylistService
- * Loads the user's own M3U / M3U8 channel playlists and merges them into the channel guide
- * under "My Playlists". Each playlist is cached so its channels still appear when its
- * address is temporarily unreachable.
+ * Loads the user's own M3U / M3U8 channel playlists. Two instances exist:
+ *   playlistService        - any number of playlists, merged into the Live TV guide
+ *                            under "My Playlists" (managed in Settings)
+ *   sportsPlaylistService  - one private sports-channels playlist, shown on the Sports
+ *                            screen only and never merged into the guide
+ * Each playlist is cached so its channels still appear when its address is unreachable.
+ * Playlist addresses often carry account details, so they are never logged or shown in
+ * error messages.
  */
 
-import { storageService } from './storageService.js';
+import { storageService, STORAGE_KEYS } from './storageService.js';
 import { kvStore } from './kvStore.js';
+import { SPORTS_PLAYLIST_URL } from '../config.js';
 
 const FETCH_TIMEOUT_MS = 20000;
 const MAX_CHANNELS_PER_PLAYLIST = 5000;
@@ -31,7 +37,7 @@ function readAttribute(line, name) {
  * @param {string} sourceUrl the playlist address (used to build stable channel ids)
  * @returns {Array} channels
  */
-export function parsePlaylist(text, sourceUrl) {
+export function parsePlaylist(text, sourceUrl, category = 'my_playlists') {
   const body = String(text || '').replace(/^﻿/, '');
   if (!/#EXTINF/i.test(body)) return [];
 
@@ -91,9 +97,9 @@ export function parsePlaylist(text, sourceUrl) {
           group: pending.group,
           tvgId: pending.tvgId || undefined,
           country: '',
-          countryName: pending.group || 'My Playlists',
+          countryName: pending.group || (category === 'my_playlists' ? 'My Playlists' : 'Sports'),
           flag: '📋',
-          categories: ['my_playlists'],
+          categories: [category],
           bestQuality: 'HD',
           playlistUrl: sourceUrl,
           streams: [stream]
@@ -104,6 +110,20 @@ export function parsePlaylist(text, sourceUrl) {
   });
 
   return [...byName.values()];
+}
+
+/**
+ * True for a film or series episode in a provider playlist (Xtream-style "/movie/" and
+ * "/series/" addresses, or a file ending such as .mkv); live channels are kept.
+ */
+export function isOnDemandEntry(channel) {
+  return channel.streams.every((stream) => /\/(movie|series)\/|\.(mkv|mp4|avi)(\?|$)/i.test(stream.url));
+}
+
+/** The address with any account details removed, safe to show or log: "http://host/…" */
+export function describePlaylistUrl(url) {
+  const match = String(url || '').match(/^(https?):\/\/(?:[^@/]*@)?([^/:?#]+)/i);
+  return match ? `${match[1]}://${match[2]}/…` : 'playlist';
 }
 
 export function isValidPlaylistUrl(url) {
@@ -125,9 +145,61 @@ async function fetchText(url) {
   }
 }
 
-class PlaylistService {
-  constructor() {
+export class PlaylistService {
+  /**
+   * @param {{storageKey?: string, cachePrefix?: string, category?: string, builtInUrl?: string}} options
+   *   builtInUrl: a playlist configured at build time; used only while none is saved on the TV
+   */
+  constructor({
+    storageKey = STORAGE_KEYS.CUSTOM_PLAYLISTS,
+    cachePrefix = 'playlist',
+    category = 'my_playlists',
+    builtInUrl = '',
+    liveOnly = false
+  } = {}) {
+    this.liveOnly = liveOnly;
+    this.storageKey = storageKey;
+    this.cachePrefix = cachePrefix;
+    this.category = category;
+    this.builtInUrl = builtInUrl;
     this.catalog = null;
+    this.channelsByUrl = new Map();
+    this.listeners = new Set();
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  publish(url, channels) {
+    if (channels) this.channelsByUrl.set(url, channels);
+    else this.channelsByUrl.delete(url);
+    if (this.catalog) {
+      if (channels) this.catalog.setPlaylistChannels(url, channels);
+      else this.catalog.removePlaylistChannels(url);
+    }
+    this.listeners.forEach((fn) => {
+      try {
+        fn();
+      } catch (e) {}
+    });
+  }
+
+  /** Saved playlists, or the build-time one when nothing is saved. */
+  getUrls() {
+    const saved = storageService.getCustomPlaylists(this.storageKey);
+    if (saved.length > 0 || !this.builtInUrl) return saved;
+    return [this.builtInUrl];
+  }
+
+  isBuiltIn(url) {
+    return Boolean(this.builtInUrl) && url === this.builtInUrl && !storageService.getCustomPlaylists(this.storageKey).includes(url);
+  }
+
+  /** All channels currently loaded, in playlist order. */
+  getChannels() {
+    return [...this.channelsByUrl.values()].flat();
   }
 
   /** The catalog service the channels are merged into (set once at start-up). */
@@ -141,7 +213,8 @@ class PlaylistService {
    */
   async download(url) {
     const text = await fetchText(url);
-    const channels = parsePlaylist(text, url);
+    let channels = parsePlaylist(text, url, this.category);
+    if (this.liveOnly) channels = channels.filter((ch) => !isOnDemandEntry(ch));
     if (channels.length === 0) throw new Error('no channels were found at that address (is it an M3U playlist?)');
     return channels;
   }
@@ -153,12 +226,12 @@ class PlaylistService {
   async add(rawUrl) {
     const url = String(rawUrl || '').trim();
     if (!isValidPlaylistUrl(url)) return { ok: false, error: 'Enter a full address starting with http:// or https://' };
-    if (storageService.getCustomPlaylists().includes(url)) return { ok: false, error: 'This playlist is already added.' };
+    if (storageService.getCustomPlaylists(this.storageKey).includes(url)) return { ok: false, error: 'This playlist is already added.' };
     try {
       const channels = await this.download(url);
-      storageService.addCustomPlaylist(url);
-      await kvStore.set(`playlist:${url}`, channels);
-      if (this.catalog) this.catalog.setPlaylistChannels(url, channels);
+      storageService.addCustomPlaylist(url, this.storageKey);
+      await kvStore.set(`${this.cachePrefix}:${url}`, channels);
+      this.publish(url, channels);
       return { ok: true, count: channels.length };
     } catch (error) {
       return { ok: false, error: `Could not load the playlist: ${(error && error.message) || 'unknown error'}.` };
@@ -166,9 +239,32 @@ class PlaylistService {
   }
 
   async remove(url) {
-    storageService.removeCustomPlaylist(url);
-    await kvStore.set(`playlist:${url}`, null);
-    if (this.catalog) this.catalog.removePlaylistChannels(url);
+    storageService.removeCustomPlaylist(url, this.storageKey);
+    await kvStore.set(`${this.cachePrefix}:${url}`, null);
+    this.publish(url, null);
+    // Removing the saved playlist falls back to the build-time one, if any.
+    if (this.builtInUrl && this.getUrls().includes(this.builtInUrl) && !this.channelsByUrl.has(this.builtInUrl)) {
+      await this.loadAll();
+    }
+  }
+
+  /**
+   * Single-playlist mode: make `rawUrl` the only playlist. The previous one is kept
+   * if the new one cannot be loaded.
+   * @returns {Promise<{ok: boolean, count?: number, error?: string}>}
+   */
+  async replace(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    const previous = storageService.getCustomPlaylists(this.storageKey);
+    if (previous.includes(url)) {
+      const [result] = await this.loadAll();
+      return result && !result.stale ? { ok: true, count: result.count } : { ok: false, error: `Could not load the playlist: ${result ? result.error : 'unknown error'}.` };
+    }
+    const result = await this.add(url);
+    if (!result.ok) return result;
+    for (const old of previous) await this.remove(old);
+    if (this.builtInUrl && this.builtInUrl !== url) this.publish(this.builtInUrl, null);
+    return result;
   }
 
   /**
@@ -177,19 +273,19 @@ class PlaylistService {
    */
   async loadAll() {
     const results = [];
-    for (const url of storageService.getCustomPlaylists()) {
+    for (const url of this.getUrls()) {
       let cached = null;
       try {
-        cached = await kvStore.get(`playlist:${url}`);
-        if (cached && cached.length > 0 && this.catalog) this.catalog.setPlaylistChannels(url, cached);
+        cached = await kvStore.get(`${this.cachePrefix}:${url}`);
+        if (cached && cached.length > 0) this.publish(url, cached);
       } catch (e) {}
       try {
         const channels = await this.download(url);
-        await kvStore.set(`playlist:${url}`, channels);
-        if (this.catalog) this.catalog.setPlaylistChannels(url, channels);
+        await kvStore.set(`${this.cachePrefix}:${url}`, channels);
+        this.publish(url, channels);
         results.push({ url, count: channels.length, stale: false });
       } catch (error) {
-        console.warn('[playlists] refresh failed for', url, error && error.message);
+        console.warn('[playlists] refresh failed for', describePlaylistUrl(url), error && error.message);
         results.push({ url, count: cached ? cached.length : 0, stale: true, error: (error && error.message) || 'failed' });
       }
     }
@@ -198,3 +294,11 @@ class PlaylistService {
 }
 
 export const playlistService = new PlaylistService();
+
+export const sportsPlaylistService = new PlaylistService({
+  storageKey: STORAGE_KEYS.SPORTS_PLAYLISTS,
+  cachePrefix: 'sports-playlist',
+  category: 'sports_playlist',
+  builtInUrl: SPORTS_PLAYLIST_URL,
+  liveOnly: true
+});

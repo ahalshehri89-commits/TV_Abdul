@@ -15,3 +15,8 @@ export const DATA_BASE_URL =
 // Football data service key. The service's shared test key works with tight limits;
 // put your own in .env.local as VITE_SPORTS_API_KEY.
 export const SPORTS_API_KEY = env.VITE_SPORTS_API_KEY || '123';
+
+// Optional private sports-channels playlist (M3U address), set in .env.local as
+// VITE_SPORTS_PLAYLIST_URL. It is built into the app package on this computer only and is
+// never committed. A playlist added on the TV's Sports screen takes precedence.
+export const SPORTS_PLAYLIST_URL = (env.VITE_SPORTS_PLAYLIST_URL || '').trim();

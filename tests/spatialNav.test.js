@@ -146,4 +146,42 @@ describe('SpatialNav Zone-Based Navigation', () => {
     spatialNav.move('UP');
     expect(global.document.activeElement.getAttribute('data-nav-id')).toBe('match-1');
   });
+
+  it('moves by rows inside stacked grids of different widths and steps between them', () => {
+    // Sports screen: a 5-column channel grid above a 2-column match grid.
+    elements = elements.filter((el) => el.getAttribute('data-nav-zone') !== 'grid');
+    const makeSection = (columns) => {
+      const section = { members: [], getAttribute: (name) => (name === 'data-nav-columns' ? String(columns) : null) };
+      section.contains = (el) => section.members.includes(el);
+      return section;
+    };
+    const channels = makeSection(5);
+    const matches = makeSection(2);
+    const card = (id, section) => {
+      const el = new MockElement('div', { 'data-nav': 'true', 'data-nav-zone': 'grid', 'data-nav-id': id });
+      el.closest = () => section;
+      section.members.push(el);
+      elements.push(el);
+      return el;
+    };
+    for (let i = 1; i <= 7; i++) card(`sch-${i}`, channels);
+    for (let i = 1; i <= 4; i++) card(`match-${i}`, matches);
+    const at = () => global.document.activeElement.getAttribute('data-nav-id');
+
+    spatialNav.focus('sch-2');
+    spatialNav.move('DOWN');
+    expect(at()).toBe('sch-7'); // row below has no 7th column: last card
+    spatialNav.move('DOWN');
+    expect(at()).toBe('match-1'); // leaves the channel grid into the match grid
+    spatialNav.move('DOWN');
+    expect(at()).toBe('match-3'); // two columns per row here
+    spatialNav.move('UP');
+    expect(at()).toBe('match-1');
+    spatialNav.move('UP');
+    expect(at()).toBe('sch-7'); // back into the channel grid
+    spatialNav.move('UP');
+    expect(at()).toBe('sch-2');
+    spatialNav.move('UP');
+    expect(at()).toBe('cat-all'); // top grid falls back to the category bar
+  });
 });

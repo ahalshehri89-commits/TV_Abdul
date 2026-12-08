@@ -1,6 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Trophy, Radio, Clock, CheckCircle, Tv, MapPin, AlertTriangle } from 'lucide-react';
+import { Trophy, Radio, Clock, CheckCircle, Tv, MapPin, AlertTriangle, ListPlus, RefreshCw, Settings2, Play } from 'lucide-react';
 import { sportsService, groupMatches, formatKickoff } from '../services/sportsService.js';
+import { sportsPlaylistService } from '../services/playlistService.js';
+import { spatialNav } from '../services/spatialNav.js';
+import { SportsPlaylistDialog } from './SportsPlaylistDialog.jsx';
+
+const CHANNEL_PAGE = 60;
+const REFRESH_AFTER_MS = 30 * 60 * 1000;
+// Kept across visits: the screen unmounts while a channel plays.
+const memory = { group: 'all', loadedAt: 0 };
+
+/** Group names in playlist order, for the filter pills. */
+export function playlistGroups(channels) {
+  const seen = new Set();
+  channels.forEach((ch) => ch.group && seen.add(ch.group));
+  return [...seen];
+}
 
 const LIVE_SPORTS_CHANNELS = [
   {
@@ -89,6 +104,159 @@ export function SportsMatchCenter({ onTuneChannel }) {
     `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="%231e293b" stroke="%2338bdf8" stroke-width="2"/><text x="32" y="38" font-family="sans-serif" font-size="14" font-weight="bold" fill="%2338bdf8" text-anchor="middle">${encodeURIComponent((name || 'FC').slice(0, 3))}</text></svg>`;
 
   const { live, upcoming, results } = groupMatches(state.matches);
+
+  // ---- My sports channels (private playlist)
+  const [myChannels, setMyChannels] = useState(sportsPlaylistService.getChannels());
+  const [playlistStatus, setPlaylistStatus] = useState({ loading: false, message: '', error: '' });
+  const [group, setGroup] = useState(memory.group);
+  const [channelLimit, setChannelLimit] = useState(CHANNEL_PAGE);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const hasPlaylist = sportsPlaylistService.getUrls().length > 0;
+
+  const refreshPlaylist = async () => {
+    if (!sportsPlaylistService.getUrls().length) return;
+    setPlaylistStatus({ loading: true, message: '', error: '' });
+    const [result] = await sportsPlaylistService.loadAll();
+    memory.loadedAt = Date.now();
+    setPlaylistStatus({
+      loading: false,
+      message: '',
+      error: result && result.stale ? `Your playlist could not be refreshed (${result.error}). Showing the last saved copy.` : ''
+    });
+  };
+
+  useEffect(() => {
+    const unsubscribe = sportsPlaylistService.subscribe(() => setMyChannels(sportsPlaylistService.getChannels()));
+    if (Date.now() - memory.loadedAt > REFRESH_AFTER_MS) refreshPlaylist();
+    return unsubscribe;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groups = playlistGroups(myChannels);
+  const activeGroup = groups.includes(group) ? group : 'all';
+  const shownChannels = activeGroup === 'all' ? myChannels : myChannels.filter((ch) => ch.group === activeGroup);
+
+  useEffect(() => {
+    return spatialNav.onLoadMore(() => setChannelLimit((prev) => (prev < shownChannels.length ? prev + CHANNEL_PAGE : prev)));
+  }, [shownChannels.length]);
+
+  const selectGroup = (name) => {
+    memory.group = name;
+    setGroup(name);
+    setChannelLimit(CHANNEL_PAGE);
+  };
+
+  const closeDialog = (message) => {
+    setDialogOpen(false);
+    memory.loadedAt = Date.now();
+    if (typeof message === 'string') setPlaylistStatus({ loading: false, message, error: '' });
+    setTimeout(() => spatialNav.focus('btn-sports-playlist') || spatialNav.focus('sportsch-0'), 120);
+  };
+
+  const renderMyChannels = () => (
+    <div className="tv-sports-section">
+      <div className="tv-sports-section-title-wrap">
+        <Tv size={20} color="#38bdf8" />
+        <h3 className="tv-sports-section-title">قنواتي الرياضية • My sports channels</h3>
+        {hasPlaylist && myChannels.length > 0 && <span className="tv-vod-count">({myChannels.length} channels)</span>}
+      </div>
+
+      {playlistStatus.message && <div className="tv-sports-playlist-note">{playlistStatus.message}</div>}
+      {playlistStatus.error && (
+        <div className="tv-sports-notice">
+          <AlertTriangle size={18} color="#f59e0b" />
+          <span>{playlistStatus.error}</span>
+        </div>
+      )}
+
+      {!hasPlaylist ? (
+        <div className="tv-sports-mych-grid" data-nav-columns="1">
+          <button
+            className="tv-sports-mych-empty"
+            data-nav="true"
+            data-nav-zone="grid"
+            data-nav-id="btn-sports-playlist"
+            onClick={() => setDialogOpen(true)}
+          >
+            <ListPlus size={34} color="#38bdf8" />
+            <span className="tv-sports-mych-empty-title">Add your sports channels playlist</span>
+            <span className="tv-sports-mych-empty-text">
+              Paste the M3U address once and your channels appear here. It stays on this TV only.
+            </span>
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="tv-sports-mych-pills">
+            {groups.length > 1 &&
+              ['all', ...groups].map((name, idx) => (
+                <button
+                  key={name}
+                  className={`tv-category-pill ${activeGroup === name ? 'active' : ''}`}
+                  data-nav="true"
+                  data-nav-zone="categories"
+                  data-nav-id={`sports-group-${idx}`}
+                  onClick={() => selectGroup(name)}
+                >
+                  {name === 'all' ? 'All' : name}
+                </button>
+              ))}
+            <button
+              className="tv-category-pill"
+              data-nav="true"
+              data-nav-zone="categories"
+              data-nav-id="btn-sports-playlist-refresh"
+              onClick={refreshPlaylist}
+            >
+              <RefreshCw size={15} /> {playlistStatus.loading ? 'Refreshing…' : 'Refresh'}
+            </button>
+            <button
+              className="tv-category-pill"
+              data-nav="true"
+              data-nav-zone="categories"
+              data-nav-id="btn-sports-playlist"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Settings2 size={15} /> Playlist
+            </button>
+          </div>
+
+          {myChannels.length === 0 ? (
+            <div className="tv-sports-playlist-note">
+              {playlistStatus.loading ? 'Loading your channels…' : 'No live channels were found in your playlist.'}
+            </div>
+          ) : (
+            <div className="tv-sports-mych-grid" data-nav-columns="5">
+              {shownChannels.slice(0, channelLimit).map((ch, idx) => (
+                <button
+                  key={ch.id}
+                  className="tv-sports-mych-card"
+                  data-nav="true"
+                  data-nav-zone="grid"
+                  data-nav-id={`sportsch-${idx}`}
+                  onClick={() => onTuneChannel(ch, shownChannels)}
+                >
+                  {ch.logo ? (
+                    <img
+                      src={ch.logo}
+                      alt=""
+                      className="tv-sports-mych-logo"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <Play size={26} color="#38bdf8" />
+                  )}
+                  <span className="tv-sports-mych-name">{ch.name}</span>
+                  {ch.streams.length > 1 && <span className="tv-sports-mych-sources">{ch.streams.length} sources</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
 
   const renderTeam = (team) => (
     <div className="tv-match-team">
@@ -185,7 +353,7 @@ export function SportsMatchCenter({ onTuneChannel }) {
           {icon}
           <h3 className="tv-sports-section-title">{title}</h3>
         </div>
-        <div className="tv-sports-grid">{matches.map(renderMatch)}</div>
+        <div className="tv-sports-grid" data-nav-columns="2">{matches.map(renderMatch)}</div>
       </div>
     );
 
@@ -226,6 +394,8 @@ export function SportsMatchCenter({ onTuneChannel }) {
         </div>
       </div>
 
+      {renderMyChannels()}
+
       {state.error && (
         <div className="tv-sports-notice">
           <AlertTriangle size={18} color="#f59e0b" />
@@ -252,6 +422,8 @@ export function SportsMatchCenter({ onTuneChannel }) {
       {renderSection('مباريات جارية • Under way', <span className="tv-live-dot pulse" />, live)}
       {renderSection('المباريات القادمة • Upcoming', <Clock size={20} color="#94a3b8" />, upcoming)}
       {renderSection('آخر النتائج • Latest results', <CheckCircle size={20} color="#94a3b8" />, results)}
+
+      {dialogOpen && <SportsPlaylistDialog onClose={closeDialog} onLoaded={closeDialog} />}
     </div>
   );
 }

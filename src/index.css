@@ -2226,3 +2226,153 @@ body.tv-in-player #root,
   background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
+
+/* ============================================================
+   Sports screen: private sports-channels playlist
+   ============================================================ */
+.tv-sports-mych-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tv-sports-mych-pills .tv-category-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tv-sports-mych-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+}
+
+.tv-sports-mych-grid[data-nav-columns='1'] {
+  grid-template-columns: 1fr;
+}
+
+.tv-sports-mych-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 140px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg-card);
+  border: 3px solid transparent;
+  color: #f8fafc;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.tv-sports-mych-card:focus,
+.tv-sports-mych-empty:focus {
+  transform: scale(1.04);
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+  box-shadow: 0 0 24px var(--accent-glow);
+}
+
+.tv-sports-mych-logo {
+  max-width: 140px;
+  max-height: 56px;
+  object-fit: contain;
+}
+
+.tv-sports-mych-name {
+  width: 100%;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+}
+
+.tv-sports-mych-sources {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.tv-sports-mych-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 26px;
+  border-radius: 16px;
+  background: rgba(30, 41, 59, 0.5);
+  border: 3px dashed rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+  cursor: pointer;
+  outline: none;
+}
+
+.tv-sports-mych-empty-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.tv-sports-mych-empty-text,
+.tv-sports-playlist-note {
+  font-size: 17px;
+  color: #94a3b8;
+}
+
+.tv-sports-dialog {
+  width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 36px 40px;
+  border-radius: 22px;
+  background: var(--bg-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+}
+
+.tv-sports-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tv-sports-dialog-title h2 {
+  font-size: 28px;
+  color: #ffffff;
+}
+
+.tv-sports-dialog-text,
+.tv-sports-dialog-current {
+  font-size: 18px;
+  color: #cbd5e1;
+}
+
+.tv-sports-dialog-current {
+  color: #94a3b8;
+}
+
+.tv-sports-dialog-error {
+  font-size: 17px;
+  color: #f87171;
+}
+
+.tv-sports-dialog-status {
+  font-size: 17px;
+  color: #38bdf8;
+}
+
+.tv-sports-dialog-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.tv-sports-dialog-actions button:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}

@@ -22,7 +22,7 @@ My Files is shown as it appears in a desktop browser; on the TV it lists the con
 
 - **Live TV:** more than 4,300 free, publicly available channels from 150+ countries, with favourites, a country filter, search, automatic failover between a channel's sources, and a daily background refresh of the channel list.
 - **Movies & Series:** about 6,100 on-demand titles: series, plays, films, classic TV, documentaries and kids' programmes from official YouTube owner channels (played inside the app, with a hand-off to the TV's YouTube app when a title cannot be embedded), plus public-domain world cinema from Internet Archive played directly by the TV.
-- **Match Centre:** real fixtures and results for the Saudi Pro League, Premier League, Champions League and La Liga.
+- **Match Centre:** real fixtures and results for the Saudi Pro League, Premier League, Champions League and La Liga, plus **My sports channels**: load your own private M3U playlist of sports channels on the Sports screen (or set `VITE_SPORTS_PLAYLIST_URL` in `.env.local`; see `.env.example`). It is stored on the TV only.
 - **My Files:** browse a USB drive connected to the TV and play videos with seek, resume, `.srt` and embedded subtitles and audio-track switching, or view pictures.
 - **Programme guide:** real schedules for the channels that publish one.
 - **My Playlists:** add your own M3U playlist address in Settings and its channels join the guide.

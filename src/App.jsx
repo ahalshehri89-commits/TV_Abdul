@@ -45,6 +45,9 @@ export function App() {
   const [toastMsg, setToastMsg] = useState(null);
 
   const lastFocusedChannelIdRef = useRef(null);
+  // Channel Up/Down move through this list when a channel was opened from somewhere other
+  // than the Live TV grid (e.g. the Sports screen's own playlist); null means the grid.
+  const zapListRef = useRef(null);
   const filesBackRef = useRef(null);
   const toastTimerRef = useRef(null);
 
@@ -221,7 +224,7 @@ export function App() {
     return () => unsubscribe();
   }, [activeChannel, activeFile, activeYouTube, activeView, isSearchOpen, isSettingsOpen, isCountryModalOpen, activeCategory, activeCountry]);
 
-  const handlePlayChannel = async (channel) => {
+  const handlePlayChannel = async (channel, siblings = null) => {
     lastFocusedChannelIdRef.current = document.activeElement?.getAttribute('data-nav-id') || `channel-${channel.id}`;
     // YouTube-backed entries play in the embedded YouTube player, not the stream player
     if (channel.youtubeId || channel.youtubePlaylistId) {
@@ -237,7 +240,8 @@ export function App() {
     // Fetch full stream details if not yet fully loaded
     const fullChannel = channel.streams?.[0]?.url ? channel : await catalogService.getChannelDetails(channel.id);
     const resolved = fullChannel || channel;
-    const index = allChannels.findIndex((c) => c.id === channel.id);
+    zapListRef.current = siblings && siblings.length > 0 ? siblings : null;
+    const index = (zapListRef.current || allChannels).findIndex((c) => c.id === channel.id);
     setActiveChannelIndex(index);
     setActiveChannel({
       ...resolved,
@@ -248,6 +252,7 @@ export function App() {
   };
 
   const handleClosePlayer = () => {
+    zapListRef.current = null;
     setActiveChannel(null);
     setActiveChannelIndex(-1);
     // Restore focus to last channel card after closing player
@@ -261,26 +266,28 @@ export function App() {
   };
 
   const handleNextChannel = async () => {
-    if (allChannels.length === 0) return;
-    const nextIndex = (activeChannelIndex + 1) % allChannels.length;
-    const target = allChannels[nextIndex];
+    const list = zapListRef.current || allChannels;
+    if (list.length === 0) return;
+    const nextIndex = (activeChannelIndex + 1) % list.length;
+    const target = list[nextIndex];
     if (target) {
       setActiveChannelIndex(nextIndex);
-      if (nextIndex >= visibleLimit) {
+      if (!zapListRef.current && nextIndex >= visibleLimit) {
         setVisibleLimit((prev) => Math.min(nextIndex + 60, allChannels.length));
       }
-      const full = await catalogService.getChannelDetails(target.id);
+      const full = target.streams?.[0]?.url ? target : await catalogService.getChannelDetails(target.id);
       setActiveChannel(full || target);
     }
   };
 
   const handlePreviousChannel = async () => {
-    if (allChannels.length === 0) return;
-    const prevIndex = (activeChannelIndex - 1 + allChannels.length) % allChannels.length;
-    const target = allChannels[prevIndex];
+    const list = zapListRef.current || allChannels;
+    if (list.length === 0) return;
+    const prevIndex = (activeChannelIndex - 1 + list.length) % list.length;
+    const target = list[prevIndex];
     if (target) {
       setActiveChannelIndex(prevIndex);
-      const full = await catalogService.getChannelDetails(target.id);
+      const full = target.streams?.[0]?.url ? target : await catalogService.getChannelDetails(target.id);
       setActiveChannel(full || target);
     }
   };
