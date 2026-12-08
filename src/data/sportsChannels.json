@@ -1,0 +1,202 @@
+[
+  {
+    "id": "cur-bahrain-1",
+    "name": "Bahrain Sports 1 HD",
+    "nameAr": "البحرين الرياضية 1",
+    "flag": "🇧🇭",
+    "group": "Football",
+    "url": "https://5c7b683162943.streamlock.net/live/ngrp:sportsone_all/playlist.m3u8"
+  },
+  {
+    "id": "cur-bahrain-2",
+    "name": "Bahrain Sports 2 HD",
+    "nameAr": "البحرين الرياضية 2",
+    "flag": "🇧🇭",
+    "group": "Football",
+    "url": "https://5c7b683162943.streamlock.net/live/ngrp:bahrainsportstwo_all/playlist.m3u8"
+  },
+  {
+    "id": "cur-oman-sports",
+    "name": "Oman Sports HD",
+    "nameAr": "عُمان الرياضية",
+    "flag": "🇴🇲",
+    "group": "Football",
+    "url": "https://partneta.cdn.mgmlcdn.com/omsport/smil:omsport.stream.smil/chunklist.m3u8"
+  },
+  {
+    "id": "cur-jordan-sport",
+    "name": "Jordan Sport HD",
+    "nameAr": "الأردن الرياضية",
+    "flag": "🇯🇴",
+    "group": "Football",
+    "url": "https://jrtv-live.ercdn.net/jordansporthd/jordansporthd.m3u8"
+  },
+  {
+    "id": "cur-ktv-sport",
+    "name": "KTV Sport HD",
+    "nameAr": "كويت سبورت",
+    "flag": "🇰🇼",
+    "group": "Football",
+    "url": "https://kwtspta.cdn.mangomolo.com/sp/smil:sp.stream.smil/chunklist.m3u8"
+  },
+  {
+    "id": "cur-ktv-sport-plus",
+    "name": "KTV Sport Plus HD",
+    "nameAr": "كويت سبورت بلس",
+    "flag": "🇰🇼",
+    "group": "Football",
+    "url": "https://kwtsplta.cdn.mangomolo.com/spl/smil:spl.stream.smil/chunklist.m3u8"
+  },
+  {
+    "id": "cur-iraqia-sport",
+    "name": "Al Iraqia Sport HD",
+    "nameAr": "العراقية الرياضية",
+    "flag": "🇮🇶",
+    "group": "Football",
+    "url": "https://imn-live.esite-lab.com/hls/iraqia-sports-1.m3u8"
+  },
+  {
+    "id": "cur-redbull-tv",
+    "name": "Red Bull TV",
+    "nameAr": "ريد بول",
+    "flag": "🔴",
+    "group": "Extreme",
+    "url": "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8"
+  },
+  {
+    "id": "cur-aspor",
+    "name": "A Spor",
+    "nameAr": "إسبور",
+    "flag": "🇹🇷",
+    "group": "Football",
+    "url": "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8"
+  },
+  {
+    "id": "cur-antenasport",
+    "name": "AntenaSport",
+    "nameAr": "أنتينا سبورت",
+    "flag": "🇷🇴",
+    "group": "Football",
+    "url": "https://stream1.antenaplay.ro/as/AS.ro/chunklist.m3u8"
+  },
+  {
+    "id": "cur-fifa-plus",
+    "name": "FIFA+",
+    "nameAr": "فيفا بلس",
+    "flag": "🌍",
+    "group": "Football",
+    "url": "https://d2w9q46ikgrcwx.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-of5cbk3sav3w5/v1/sysdata_s_p_a_fifa_7/samsungheadend_us/latest/main/hls/playlist.m3u8"
+  },
+  {
+    "id": "cur-30a-golf",
+    "name": "30A Golf Kingdom",
+    "nameAr": "جولف كينغدوم",
+    "flag": "🇺🇸",
+    "group": "Golf",
+    "url": "https://30a-tv.com/feeds/vidaa/golf.m3u8"
+  },
+  {
+    "id": "cur-tennis-channel",
+    "name": "Tennis Channel",
+    "nameAr": "قناة التنس",
+    "flag": "🇺🇸",
+    "group": "Tennis",
+    "url": "https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg01444-tennischannelth-tennischannelnl-samsungnl/playlist.m3u8"
+  },
+  {
+    "id": "cur-fite",
+    "name": "FITE TV",
+    "nameAr": "فايت",
+    "flag": "🇺🇸",
+    "group": "Combat",
+    "url": "https://d3d85c7qkywguj.cloudfront.net/scheduler/scheduleMaster/263.m3u8"
+  },
+  {
+    "id": "cur-fightbox",
+    "name": "FightBox",
+    "nameAr": "فايت بوكس",
+    "flag": "🇳🇱",
+    "group": "Combat",
+    "url": "https://nosignal1.antenaplay.ro/hls/fightbox-hd/index.m3u8"
+  },
+  {
+    "id": "cur-rally-tv",
+    "name": "Rally TV",
+    "nameAr": "رالي",
+    "flag": "🇺🇸",
+    "group": "Motorsport",
+    "url": "https://rally-tv-live.akamaized.net/hls/live/2117704/RallyTV-Pri/master.m3u8"
+  },
+  {
+    "id": "cur-flo-racing",
+    "name": "FloRacing",
+    "nameAr": "فلو ريسينغ",
+    "flag": "🇺🇸",
+    "group": "Motorsport",
+    "url": "https://amg02278-amg02278c1-flosports-worldwide-7592.playouts.now.amagi.tv/playlist.m3u8"
+  },
+  {
+    "id": "cur-flo-hockey",
+    "name": "FloHockey",
+    "nameAr": "فلو هوكي",
+    "flag": "🇺🇸",
+    "group": "Ice Hockey",
+    "url": "https://amg02278-amg02278c2-flosports-worldwide-9916.playouts.now.amagi.tv/playlist.m3u8"
+  },
+  {
+    "id": "cur-fuel-tv",
+    "name": "FUEL TV",
+    "nameAr": "فول",
+    "flag": "🇵🇹",
+    "group": "Motorsport",
+    "url": "https://amg01074-fueltv-fueltvemeaen-rakuten-b6j62.amagi.tv/hls/amagi_hls_data_rakutenAA-fueltvemeaen/CDN/master.m3u8"
+  },
+  {
+    "id": "cur-nhl-network",
+    "name": "NHL Network",
+    "nameAr": "إتش إيه إل",
+    "flag": "🇺🇸",
+    "group": "Ice Hockey",
+    "url": "https://nhl-firetv.amagi.tv/playlist.m3u8"
+  },
+  {
+    "id": "cur-nba-antenaplay",
+    "name": "NBA AntenaPlay",
+    "nameAr": "إن بي إيه",
+    "flag": "🇷🇴",
+    "group": "Basketball",
+    "url": "https://stream1.antenaplay.ro/promo/nba-meci/playlist.m3u8"
+  },
+  {
+    "id": "cur-trace-sport-stars",
+    "name": "Trace Sport Stars",
+    "nameAr": "تراس سبورت ستارز",
+    "flag": "🇫🇷",
+    "group": "Football",
+    "url": "https://lightning-tracesport-samsungau.amagi.tv/playlist.m3u8"
+  },
+  {
+    "id": "cur-tyc-sports",
+    "name": "TyC Sports",
+    "nameAr": "تي واي سي سبورتس",
+    "flag": "🇦🇷",
+    "group": "Football",
+    "url": "https://amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv/ts-us-e2-n2/playlist/amg26268-sportsstudio-tycsports-freelivesportsemea/playlist.m3u8"
+  },
+  {
+    "id": "cur-africa-24-sport",
+    "name": "Africa 24 Sport",
+    "nameAr": "إفريقيا 24 سبورت",
+    "flag": "🇫🇷",
+    "group": "Football",
+    "url": "https://africa24.vedge.infomaniak.com/livecast/ik:africa24sport/manifest.m3u8"
+  },
+  {
+    "id": "cur-world-freesports",
+    "name": "World of Freesports",
+    "nameAr": "عالم الرياضات المجانية",
+    "flag": "🇩🇪",
+    "group": "General",
+    "url": "https://mainstreammedia-worldoffreesportsintl-rakuten.amagi.tv/playlist.m3u8"
+  }
+]

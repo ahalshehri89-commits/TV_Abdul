@@ -16,6 +16,7 @@ import { FilePlayerView } from './components/FilePlayerView.jsx';
 import { YouTubePlayerView } from './components/YouTubePlayerView.jsx';
 import { uiLock } from './services/uiLock.js';
 import { playlistService } from './services/playlistService.js';
+import { sportsChannelService } from './services/sportsChannelService.js';
 import { youtubeLauncherService } from './services/youtubeLauncherService.js';
 import { catalogService } from './services/catalogService.js';
 import { storageService } from './services/storageService.js';
@@ -173,6 +174,8 @@ export function App() {
   useEffect(() => {
     playlistService.attach(catalogService);
     playlistService.loadAll();
+    // Build the Sports screen's merged channel list (private playlist + public feed + curated).
+    sportsChannelService.load({ force: false }).catch(() => {});
   }, []);
 
   // Global Remote Control Handler for Home Screen

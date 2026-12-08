@@ -132,6 +132,10 @@ const STRINGS = {
     'settings.favsReset': 'Favourites reset.',
     'settings.reloading': 'Changing language…',
 
+    'settings.sportsTitle': 'Sports channels',
+    'settings.sportsStatus': '{total} channels ({playlist} your playlist, {iptv} free feed, {curated} curated)',
+    'settings.sportsEmpty': 'No sports channels loaded yet. Open the Sports screen to load them.',
+
     'playlist.err.invalid': 'Enter a full address starting with http:// or https://',
     'playlist.err.duplicate': 'This playlist is already added.',
     'playlist.err.failed': 'Could not load the playlist: {detail}.',
@@ -343,6 +347,10 @@ const STRINGS = {
     'settings.resetFavs': 'إعادة ضبط المفضلة',
     'settings.favsReset': 'تمت إعادة ضبط المفضلة.',
     'settings.reloading': 'جارٍ تغيير اللغة…',
+
+    'settings.sportsTitle': 'القنوات الرياضية',
+    'settings.sportsStatus': '{total} قناة ({playlist} قائمتك، {iptv} بث مجاني، {curated} مختارة)',
+    'settings.sportsEmpty': 'لم تُحمَّل قنوات رياضية بعد. افتح شاشة الرياضة لتحميلها.',
 
     'playlist.err.invalid': 'أدخل عنوانًا كاملًا يبدأ بـ http:// أو https://',
     'playlist.err.duplicate': 'هذه القائمة مضافة مسبقًا.',

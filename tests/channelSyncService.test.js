@@ -24,6 +24,23 @@ https://example.com/bein/live.m3u8
     expect(channels[1].quality).toBe('720p');
   });
 
+  it('preserves the group-title and tvg-id for the sports feed', () => {
+    const sampleM3u = `
+ #EXTM3U
+ #EXTINF:-1 tvg-id="beINSports1.qa@SD" tvg-logo="https://example.com/bein.png" group-title="Sports",beIN Sports 1 (1080p)
+ https://example.com/bein/live.m3u8
+ #EXTINF:-1 tvg-id="TennisChannel.us@SD" tvg-logo="" group-title="Sports",Tennis Channel (720p)
+ https://example.com/tennis/live.m3u8
+     `;
+    const channels = channelSyncService.parseM3u(sampleM3u, 'sports');
+    expect(channels).toHaveLength(2);
+    expect(channels[0].group).toBe('Sports');
+    expect(channels[0].tvgId).toBe('beINSports1.qa@SD');
+    expect(channels[0].categories).toEqual(['sports']);
+    expect(channels[1].group).toBe('Sports');
+    expect(channels[1].tvgId).toBe('TennisChannel.us@SD');
+  });
+
   it('should manage last sync timestamp', () => {
     const now = Date.now();
     channelSyncService.setLastSyncTime(now);

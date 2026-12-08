@@ -76,8 +76,10 @@ class ChannelSyncService {
         items.push({
           id: normId,
           name: cleanName,
+          tvgId,
           country: countryCode || 'US',
           categories: [defaultCategory || 'general'],
+          group: groupTitle,
           logo: tvgLogo || null,
           quality,
           url
@@ -222,18 +224,20 @@ class ChannelSyncService {
             const text = await res.text();
             const parsed = this.parseM3u(text, src.category, src.country);
 
-            parsed.forEach((item) => {
-              if (!updatedChannelMap.has(item.id)) {
-                updatedChannelMap.set(item.id, {
-                  id: item.id,
-                  name: item.name,
-                  country: item.country,
-                  categories: item.categories,
-                  logo: item.logo,
-                  bestQuality: item.quality,
-                  streams: [{ url: item.url, quality: item.quality, online: true }]
-                });
-              } else {
+parsed.forEach((item) => {
+               if (!updatedChannelMap.has(item.id)) {
+                 updatedChannelMap.set(item.id, {
+                   id: item.id,
+                   name: item.name,
+                   tvgId: item.tvgId,
+                   country: item.country,
+                   categories: item.categories,
+                   group: item.group,
+                   logo: item.logo,
+                   bestQuality: item.quality,
+                   streams: [{ url: item.url, quality: item.quality, online: true }]
+                 });
+               } else {
                 const existing = updatedChannelMap.get(item.id);
                 if (!existing.streams.some((s) => s.url === item.url)) {
                   existing.streams.push({ url: item.url, quality: item.quality, online: true });
