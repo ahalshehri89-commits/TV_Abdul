@@ -10,8 +10,15 @@ const STORAGE_KEYS = {
   SETTINGS: 'freetv:settings',
   CUSTOM_PLAYLISTS: 'freetv:custom_playlists',
   RESUME: 'freetv:resume',
-  SPORTS_PLAYLISTS: 'freetv:sports_playlists'
+  SPORTS_PLAYLISTS: 'freetv:sports_playlists',
+  CHANNEL_HEALTH: 'freetv:channel_health'
 };
+
+// A live channel is hidden after this many failed attempts, each at least FAIL_GAP_MS apart,
+// with no successful play in between. One bad evening is not enough to hide a channel.
+const HIDE_AFTER_FAILURES = 3;
+const FAIL_GAP_MS = 30 * 60 * 1000;
+const MAX_HEALTH_ENTRIES = 3000;
 
 export { STORAGE_KEYS };
 
@@ -23,7 +30,8 @@ const DEFAULT_SETTINGS = {
   preferredQuality: 'auto', // 'auto', '1080p', '720p', 'lowest'
   autoPlayLastChannel: false,
   apiEndpoint: 'https://freetv.fuckyouthisismywebsite.com',
-  osdTimeoutSeconds: 5
+  osdTimeoutSeconds: 5,
+  showFailingChannels: false
 };
 
 class StorageService {
@@ -176,6 +184,55 @@ class StorageService {
 
   clearResumePosition(key) {
     this.saveResumePosition(key, 0, 0);
+  }
+
+  getChannelHealth() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.CHANNEL_HEALTH);
+      return data ? JSON.parse(data) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /**
+   * Remember whether a live channel played. A success clears its record; a failure counts
+   * only when it comes at least 30 minutes after the previous counted one.
+   */
+  recordChannelResult(channelId, ok, now = Date.now()) {
+    if (!channelId) return;
+    try {
+      const health = this.getChannelHealth();
+      const key = String(channelId);
+      if (ok) {
+        if (!health[key]) return;
+        delete health[key];
+      } else {
+        const entry = health[key] || { fails: 0, lastFailAt: 0 };
+        if (now - entry.lastFailAt < FAIL_GAP_MS) return;
+        health[key] = { fails: entry.fails + 1, lastFailAt: now };
+        const keys = Object.keys(health);
+        if (keys.length > MAX_HEALTH_ENTRIES) {
+          keys
+            .sort((a, b) => health[a].lastFailAt - health[b].lastFailAt)
+            .slice(0, keys.length - MAX_HEALTH_ENTRIES)
+            .forEach((old) => delete health[old]);
+        }
+      }
+      localStorage.setItem(STORAGE_KEYS.CHANNEL_HEALTH, JSON.stringify(health));
+    } catch (e) {}
+  }
+
+  /** Ids of live channels that have failed repeatedly and are hidden from the guide. */
+  getFailingChannelIds() {
+    const health = this.getChannelHealth();
+    return new Set(Object.keys(health).filter((id) => health[id].fails >= HIDE_AFTER_FAILURES));
+  }
+
+  resetChannelHealth() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.CHANNEL_HEALTH);
+    } catch (e) {}
   }
 
   getCustomPlaylists(key = STORAGE_KEYS.CUSTOM_PLAYLISTS) {

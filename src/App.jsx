@@ -50,6 +50,10 @@ export function App() {
   const zapListRef = useRef(null);
   const filesBackRef = useRef(null);
   const toastTimerRef = useRef(null);
+  // Number keys: digits typed on the remote, tuned 1.5 s after the last press
+  const [digitEntry, setDigitEntry] = useState('');
+  const digitTimerRef = useRef(null);
+  const playChannelRef = useRef(null);
 
   const showToast = (msg) => {
     setToastMsg(msg);
@@ -135,6 +139,33 @@ export function App() {
       remoteKeyManager.destroy();
     };
   }, [activeCategory, activeCountry, loadChannels]);
+
+  // Number keys tune to a channel number, in the Live TV guide and while watching live TV
+  useEffect(() => {
+    const unsubscribe = remoteKeyManager.subscribe((action) => {
+      if (action.type !== TV_KEYS.DIGIT) return false;
+      if (activeFile || activeYouTube || isSearchOpen || isSettingsOpen || isCountryModalOpen || uiLock.isLocked()) return false;
+      if (!activeChannel && activeView !== 'live_tv') return false;
+      setDigitEntry((current) => {
+        const next = (/^\d+$/.test(current) ? current : '') + String(action.digit);
+        const value = next.slice(-4);
+        if (digitTimerRef.current) clearTimeout(digitTimerRef.current);
+        digitTimerRef.current = setTimeout(() => {
+          const channel = catalogService.findChannelByNumber(value);
+          if (channel && playChannelRef.current) {
+            setDigitEntry('');
+            playChannelRef.current(channel);
+          } else {
+            setDigitEntry(`No channel ${value}`);
+            digitTimerRef.current = setTimeout(() => setDigitEntry(''), 1800);
+          }
+        }, 1500);
+        return value;
+      });
+      return true;
+    });
+    return () => unsubscribe();
+  }, [activeChannel, activeFile, activeYouTube, activeView, isSearchOpen, isSettingsOpen, isCountryModalOpen]);
 
   // Load the user's own playlists once at start-up
   useEffect(() => {
@@ -345,17 +376,23 @@ export function App() {
     return <YouTubePlayerView item={activeYouTube} onClose={handleCloseFilePlayer} />;
   }
 
+  playChannelRef.current = handlePlayChannel;
+  const digitOverlay = digitEntry ? <div className="tv-digit-entry">{digitEntry}</div> : null;
+
   // If video player is active, render ONLY the video player to free the hardware video plane
   if (activeChannel) {
     return (
-      <VideoPlayerView
-        channel={activeChannel}
-        onClose={handleClosePlayer}
-        onNextChannel={handleNextChannel}
-        onPreviousChannel={handlePreviousChannel}
-        isFavorite={favoritesSet.has(activeChannel.id)}
-        onToggleFavorite={handleToggleFavorite}
-      />
+      <>
+        <VideoPlayerView
+          channel={activeChannel}
+          onClose={handleClosePlayer}
+          onNextChannel={handleNextChannel}
+          onPreviousChannel={handlePreviousChannel}
+          isFavorite={favoritesSet.has(activeChannel.id)}
+          onToggleFavorite={handleToggleFavorite}
+        />
+        {digitOverlay}
+      </>
     );
   }
 
@@ -363,6 +400,8 @@ export function App() {
 
   return (
     <div className="tv-app-container">
+      {digitOverlay}
+
       {/* Toast Notification for Favorites */}
       {toastMsg && (
         <div

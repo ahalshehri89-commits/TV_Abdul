@@ -90,4 +90,28 @@ describe('CatalogService', () => {
     const favChannelsWithCountry = catalogService.getSeedChannels({ category: 'favorites', country: 'ZZ' });
     expect(favChannelsWithCountry.length).toBe(2);
   });
+
+  it('hides channels that keep failing, but not from favourites, unless the setting is on', () => {
+    const all = catalogService.getChannels({ category: 'all' }).items;
+    const victim = String(all[0].id);
+    const t0 = 1_000_000_000_000;
+    [0, 1, 2].forEach((i) => storageService.recordChannelResult(victim, false, t0 + i * 60 * 60 * 1000));
+
+    const filtered = catalogService.getChannels({ category: 'all' }).items;
+    expect(filtered.length).toBe(all.length - 1);
+    expect(filtered.some((ch) => String(ch.id) === victim)).toBe(false);
+
+    storageService.toggleFavorite(all[0].id);
+    expect(catalogService.getChannels({ category: 'favorites' }).items.some((ch) => String(ch.id) === victim)).toBe(true);
+
+    storageService.saveSettings({ showFailingChannels: true });
+    expect(catalogService.getChannels({ category: 'all' }).items.length).toBe(all.length);
+  });
+
+  it('finds a channel by the number on its card', () => {
+    const first = catalogService.getChannels({ category: 'all' }).items[0];
+    expect(catalogService.findChannelByNumber(first.number).id).toBe(first.id);
+    expect(catalogService.findChannelByNumber(`000${first.number}`).id).toBe(first.id);
+    expect(catalogService.findChannelByNumber(987654)).toBeNull();
+  });
 });

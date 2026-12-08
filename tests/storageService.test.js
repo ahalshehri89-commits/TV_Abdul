@@ -62,3 +62,29 @@ describe('StorageService resume positions', () => {
     expect(storageService.getResumePosition('k')).toBe(0);
   });
 });
+
+describe('StorageService channel health', () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it('hides a channel only after three failures at least 30 minutes apart', async () => {
+    const { storageService } = await import('../src/services/storageService.js');
+    storageService.resetChannelHealth();
+    const t0 = 1_000_000_000_000;
+    storageService.recordChannelResult('X.sa', false, t0);
+    storageService.recordChannelResult('X.sa', false, t0 + 60 * 1000); // too soon: not counted
+    storageService.recordChannelResult('X.sa', false, t0 + HOUR);
+    expect(storageService.getFailingChannelIds().has('X.sa')).toBe(false);
+    storageService.recordChannelResult('X.sa', false, t0 + 2 * HOUR);
+    expect(storageService.getFailingChannelIds().has('X.sa')).toBe(true);
+  });
+
+  it('a successful play clears the record', async () => {
+    const { storageService } = await import('../src/services/storageService.js');
+    storageService.resetChannelHealth();
+    const t0 = 1_000_000_000_000;
+    [0, 1, 2].forEach((i) => storageService.recordChannelResult('Y.sa', false, t0 + i * HOUR));
+    expect(storageService.getFailingChannelIds().has('Y.sa')).toBe(true);
+    storageService.recordChannelResult('Y.sa', true);
+    expect(storageService.getFailingChannelIds().has('Y.sa')).toBe(false);
+  });
+});

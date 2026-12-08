@@ -132,6 +132,15 @@ class CatalogService {
     return (this.playlistChannelIds.get(url) || []).length;
   }
 
+  /** A channel by the number shown on its card, from the whole list (any category or country). */
+  findChannelByNumber(number) {
+    const wanted = String(Number(number));
+    for (const ch of this.seedMap.values()) {
+      if (String(Number(ch.number)) === wanted) return ch;
+    }
+    return null;
+  }
+
   getCategories() {
     return PRIMARY_CATEGORIES;
   }
@@ -181,6 +190,12 @@ class CatalogService {
       list = list.filter((ch) => arabicCodes.has(ch.country) || (ch.categories && ch.categories.includes('arabic')));
     } else if (category && category !== 'all') {
       list = list.filter((ch) => ch.categories && ch.categories.includes(category));
+    }
+
+    // Channels that keep failing are hidden, except from Favorites and Recently Watched.
+    if (category !== 'favorites' && category !== 'recent' && !favorites && !recent && !storageService.getSettings().showFailingChannels) {
+      const failing = storageService.getFailingChannelIds();
+      if (failing.size > 0) list = list.filter((ch) => !failing.has(String(ch.id)));
     }
 
     if (country && country !== 'all' && category !== 'favorites' && category !== 'recent' && category !== 'fast') {

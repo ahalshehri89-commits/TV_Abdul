@@ -31,12 +31,21 @@ class PlayerController {
     }
 
     // Forward events
-    this.player.on('stateChange', (data) => this.notify('stateChange', data));
+    this.player.on('stateChange', (data) => {
+      if (data.state === 'PLAYING' && this.isLiveChannel()) {
+        storageService.recordChannelResult(this.currentChannel.id, true);
+      }
+      this.notify('stateChange', data);
+    });
     this.player.on('buffering', (data) => this.notify('buffering', data));
     this.player.on('error', (data) => this.handleStreamError(data));
     this.player.on('timeupdate', (data) => this.notify('timeupdate', data));
     this.player.on('subtitle', (data) => this.notify('subtitle', data));
     this.player.on('completed', (data) => this.notify('completed', data));
+  }
+
+  isLiveChannel() {
+    return Boolean(this.currentChannel && !(this.currentPlayOptions && this.currentPlayOptions.isFile));
   }
 
   attachVideoElement(videoEl) {
@@ -136,6 +145,7 @@ class PlayerController {
       }, 1000);
     } else {
       console.error(`❌ All ${streams.length} streams failed for ${this.currentChannel.name}.`);
+      if (this.isLiveChannel()) storageService.recordChannelResult(this.currentChannel.id, false);
       this.notify('allStreamsFailed', {
         channel: this.currentChannel,
         error: errorPayload.error || 'All stream sources are currently unavailable.'
