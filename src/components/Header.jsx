@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Settings, Heart, Tv, Globe, Film, Trophy, Grid, Calendar, Usb } from 'lucide-react';
 import { storageService } from '../services/storageService.js';
 import { catalogService } from '../services/catalogService.js';
+import { t, countryName, formatClock } from '../i18n.js';
 
 export function Header({
   activeView = 'live_tv',
@@ -25,7 +26,7 @@ export function Header({
     const updateTime = () => {
       const now = new Date();
       setTimeStr(
-        now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        formatClock(now)
       );
     };
     updateTime();
@@ -54,7 +55,7 @@ export function Header({
           onClick={() => onSelectView && onSelectView('live_tv')}
         >
           <Tv size={17} />
-          <span>Live TV</span>
+          <span>{t('tab.live')}</span>
         </button>
 
         <button
@@ -65,7 +66,7 @@ export function Header({
           onClick={() => onSelectView && onSelectView('vod')}
         >
           <Film size={17} />
-          <span>Movies &amp; Series</span>
+          <span>{t('tab.vod')}</span>
         </button>
 
         <button
@@ -76,7 +77,7 @@ export function Header({
           onClick={() => onSelectView && onSelectView('sports')}
         >
           <Trophy size={17} />
-          <span>Sports</span>
+          <span>{t('tab.sports')}</span>
         </button>
 
         <button
@@ -87,7 +88,7 @@ export function Header({
           onClick={() => onSelectView && onSelectView('files')}
         >
           <Usb size={17} />
-          <span>My Files</span>
+          <span>{t('tab.files')}</span>
         </button>
       </nav>
 
@@ -101,7 +102,7 @@ export function Header({
           onClick={onOpenMultiView}
         >
           <Grid size={18} color="#38bdf8" />
-          <span>Multi-View</span>
+          <span>{t('header.multiview')}</span>
         </button>
 
         {/* EPG Program Guide Button */}
@@ -113,7 +114,7 @@ export function Header({
           onClick={onOpenEPG}
         >
           <Calendar size={18} color="#94a3b8" />
-          <span>Guide</span>
+          <span>{t('header.guide')}</span>
         </button>
 
         {/* Country / Region Filter Button */}
@@ -126,7 +127,7 @@ export function Header({
         >
           <Globe size={18} color={activeCountry !== 'all' ? '#38bdf8' : '#94a3b8'} />
           <span>
-            {activeCountryObj && activeCountryObj.code !== 'all' ? `${activeCountryObj.flag} ${activeCountryObj.name}` : 'Countries'}
+            {activeCountryObj && activeCountryObj.code !== 'all' ? `${activeCountryObj.flag} ${countryName(activeCountryObj.code, activeCountryObj.name)}` : t('header.countries')}
           </span>
         </button>
 
@@ -149,7 +150,7 @@ export function Header({
           onClick={onOpenSearch}
         >
           <Search size={18} color="#94a3b8" />
-          <span>Search</span>
+          <span>{t('header.search')}</span>
         </button>
 
         <button
@@ -160,7 +161,7 @@ export function Header({
           onClick={onOpenSettings}
         >
           <Settings size={18} color="#94a3b8" />
-          <span>Settings</span>
+          <span>{t('header.settings')}</span>
         </button>
 
         <span className="tv-clock">{timeStr}</span>

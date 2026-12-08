@@ -12,11 +12,14 @@
 import seedVOD from '../data/seedVOD.json';
 import { DATA_BASE_URL } from '../config.js';
 import { kvStore, fetchJson } from './kvStore.js';
+import { storageService } from './storageService.js';
+import { t, getLanguage } from '../i18n.js';
 
 const CACHE_KEY = 'vod_catalog_v1';
 const REFRESH_AFTER_MS = 6 * 60 * 60 * 1000;
 
 export const VOD_CATEGORIES = [
+  { id: 'continue', name: 'Continue watching', nameAr: 'متابعة المشاهدة' },
   { id: 'all', name: 'All', nameAr: 'كل المحتوى' },
   { id: 'featured', name: 'Featured', nameAr: 'مختارات مميزة' },
   { id: 'plays', name: 'Plays', nameAr: 'مسرحيات' },
@@ -44,11 +47,16 @@ export function sanitizeCatalog(items) {
 }
 
 export function formatDuration(value) {
-  if (typeof value !== 'number') return value || '';
+  if (typeof value === 'string') {
+    const clock = /^\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*$/i.exec(value);
+    if (clock && (clock[1] || clock[2])) return formatDuration(Number(clock[1] || 0) * 3600 + Number(clock[2] || 0) * 60);
+    return getLanguage() === 'ar' ? '' : value;
+  }
+  if (typeof value !== 'number') return '';
   const hours = Math.floor(value / 3600);
   const minutes = Math.round((value % 3600) / 60);
-  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-  return `${minutes}m`;
+  if (hours > 0) return t('vod.hours', { h: hours, m: String(minutes).padStart(2, '0') });
+  return t('vod.minutes', { m: minutes });
 }
 
 class VODService {
@@ -128,8 +136,30 @@ class VODService {
     return this.loading;
   }
 
+  /** Categories to show; "Continue watching" appears only once something has been opened. */
   getCategories() {
-    return VOD_CATEGORIES;
+    const hasRecent = storageService.getRecentVod().length > 0;
+    return VOD_CATEGORIES.filter((cat) => cat.id !== 'continue' || hasRecent);
+  }
+
+  /**
+   * Recently opened titles, newest first, each with how far it got:
+   * progress = { percent } for a film or video, { episode } for a series.
+   */
+  getContinueWatching() {
+    const resume = storageService.getResumeMap();
+    return storageService.getRecentVod().map((saved) => {
+      const item = { ...saved, ...(this.vodMap.get(saved.id) || {}) };
+      let progress = null;
+      if (item.youtubePlaylistId && !item.youtubeId) {
+        const where = storageService.getPlaylistProgress(item.youtubePlaylistId);
+        if (where && where.index >= 0) progress = { episode: where.index + 1 };
+      } else {
+        const entry = resume[item.youtubeId ? `yt:${item.youtubeId}` : `vod:${item.id}`];
+        if (entry && entry.duration > 0) progress = { percent: Math.min(100, Math.round((entry.position / entry.duration) * 100)) };
+      }
+      return { ...item, progress };
+    });
   }
 
   getCount() {
@@ -140,7 +170,9 @@ class VODService {
     const { category, type, q } = filter;
     let list = this.vodList;
 
-    if (category === 'featured') {
+    if (category === 'continue') {
+      list = this.getContinueWatching();
+    } else if (category === 'featured') {
       list = list.filter((item) => item.featured);
     } else if (category && category !== 'all') {
       list = list.filter((item) => item.category === category || item.categories?.includes(category));

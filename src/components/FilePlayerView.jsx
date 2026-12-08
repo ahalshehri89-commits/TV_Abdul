@@ -5,6 +5,7 @@ import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
 import { storageService } from '../services/storageService.js';
 import { fileBrowserService } from '../services/fileBrowserService.js';
 import { decodeSubtitleBytes, parseSrt, findCue } from '../services/srtParser.js';
+import { t } from '../i18n.js';
 
 const OSD_HIDE_MS = 5000;
 const SEEK_COMMIT_MS = 400;
@@ -242,16 +243,16 @@ export function FilePlayerView({ item, onClose }) {
 
   const openMenu = useCallback(() => {
     const tracks = playerController.getTracks();
-    const options = [{ id: 'sub:off', group: 'Subtitles', label: 'Off' }];
+    const options = [{ id: 'sub:off', group: 'Subtitles', label: t('files.off') }];
     (item.subtitles || []).forEach((sub) => {
       options.push({ id: `sidecar:${sub.path}`, group: 'Subtitles', label: sub.name, subtitle: sub });
     });
     tracks.text.forEach((track) => {
-      options.push({ id: `embedded:${track.index}`, group: 'Subtitles', label: `Built-in ${track.label}`, trackIndex: track.index });
+      options.push({ id: `embedded:${track.index}`, group: 'Subtitles', label: t('files.builtIn', { label: track.label }), trackIndex: track.index });
     });
     if (tracks.audio.length > 1) {
       tracks.audio.forEach((track) => {
-        options.push({ id: `audio:${track.index}`, group: 'Audio', label: `Track ${track.label}`, trackIndex: track.index });
+        options.push({ id: `audio:${track.index}`, group: 'Audio', label: t('files.track', { label: track.label }), trackIndex: track.index });
       });
     }
     setMenu({ options, index: 0 });
@@ -384,15 +385,15 @@ export function FilePlayerView({ item, onClose }) {
       {errorMessage && (
         <div className="tv-player-error">
           <AlertCircle size={64} color="#ef4444" />
-          <h2 style={{ fontSize: '28px', color: '#ffffff' }}>This video can't be played</h2>
+          <h2 style={{ fontSize: '28px', color: '#ffffff' }}>{t('files.cantPlayTitle')}</h2>
           <p style={{ fontSize: '18px', color: '#94a3b8' }}>
-            The TV doesn't support this file's format, or the file can't be read.
+            {t('files.cantPlayText')}
           </p>
           <p style={{ fontSize: '14px', color: '#64748b' }}>{String(errorMessage)}</p>
           <div className="tv-error-actions">
             <button className="tv-header-btn" data-nav="true" data-nav-id="btn-back" onClick={close} autoFocus>
               <ArrowLeft size={18} />
-              <span>Back</span>
+              <span>{t('files.back')}</span>
             </button>
           </div>
         </div>
@@ -408,7 +409,7 @@ export function FilePlayerView({ item, onClose }) {
                 {showGroup && (
                   <div className="tv-file-menu-group">
                     {option.group === 'Audio' ? <Volume2 size={18} /> : <Subtitles size={18} />}
-                    <span>{option.group}</span>
+                    <span>{option.group === 'Audio' ? t('files.audio') : t('files.subtitles')}</span>
                   </div>
                 )}
                 <div className={`tv-file-menu-item ${idx === menu.index ? 'focused' : ''}`}>
@@ -435,16 +436,16 @@ export function FilePlayerView({ item, onClose }) {
           </span>
           <div className="tv-osd-hints" style={{ margin: 0 }}>
             <span>
-              <span className="tv-remote-key">OK</span> Play / Pause
+              <span className="tv-remote-key">OK</span> {t('hint.playPause')}
             </span>
             <span>
-              <span className="tv-remote-key">◄ / ►</span> Seek
+              <span className="tv-remote-key">◄ / ►</span> {t('hint.seek')}
             </span>
             <span>
-              <span className="tv-remote-key">▲</span> Subtitles &amp; Audio
+              <span className="tv-remote-key">▲</span> {t('hint.subsAudio')}
             </span>
             <span>
-              <span className="tv-remote-key">BACK</span> Exit
+              <span className="tv-remote-key">{t('key.back')}</span> {t('hint.exit')}
             </span>
           </div>
         </div>

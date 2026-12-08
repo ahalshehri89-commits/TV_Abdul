@@ -1,5 +1,6 @@
 import React from 'react';
 import { PRIMARY_CATEGORIES } from '../services/catalogService.js';
+import { t } from '../i18n.js';
 
 export function CategoryBar({ activeCategory, onSelectCategory }) {
   return (
@@ -17,7 +18,7 @@ export function CategoryBar({ activeCategory, onSelectCategory }) {
             data-nav-id={`cat-${cat.id}`}
             onClick={() => onSelectCategory(cat.id)}
           >
-            {cat.name}
+            {t(`cat.${cat.id}`)}
           </button>
         );
       })}

@@ -184,4 +184,14 @@ describe('SpatialNav Zone-Based Navigation', () => {
     spatialNav.move('UP');
     expect(at()).toBe('cat-all'); // top grid falls back to the category bar
   });
+
+  it('swaps Left and Right when the page is right-to-left', () => {
+    global.document.documentElement = { dir: 'rtl' };
+    spatialNav.focus('ch-2');
+    spatialNav.move('RIGHT');
+    expect(global.document.activeElement.getAttribute('data-nav-id')).toBe('ch-1'); // visually to the right in Arabic
+    spatialNav.move('LEFT');
+    expect(global.document.activeElement.getAttribute('data-nav-id')).toBe('ch-2');
+    delete global.document.documentElement;
+  });
 });

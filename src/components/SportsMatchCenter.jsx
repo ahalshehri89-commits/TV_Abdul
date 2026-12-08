@@ -358,7 +358,7 @@ export function SportsMatchCenter({ onTuneChannel }) {
     );
 
   return (
-    <div className="tv-sports-center">
+    <div className="tv-sports-center" dir="ltr">
       <div className="tv-sports-header">
         <div className="tv-sports-header-title">
           <Trophy size={28} color="#eab308" />

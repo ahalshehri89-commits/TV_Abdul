@@ -11,8 +11,14 @@ const STORAGE_KEYS = {
   CUSTOM_PLAYLISTS: 'freetv:custom_playlists',
   RESUME: 'freetv:resume',
   SPORTS_PLAYLISTS: 'freetv:sports_playlists',
-  CHANNEL_HEALTH: 'freetv:channel_health'
+  CHANNEL_HEALTH: 'freetv:channel_health',
+  VOD_RECENT: 'freetv:vod_recent',
+  YT_PLAYLIST_PROGRESS: 'freetv:yt_playlist_progress'
 };
+
+const MAX_VOD_RECENT = 40;
+// Fields kept for a recently opened title, so it can be shown even if the catalog changes.
+const VOD_SNAPSHOT_FIELDS = ['id', 'category', 'title', 'titleAr', 'poster', 'youtubeId', 'youtubePlaylistId', 'url', 'channel', 'count', 'duration', 'year', 'genreAr'];
 
 // A live channel is hidden after this many failed attempts, each at least FAIL_GAP_MS apart,
 // with no successful play in between. One bad evening is not enough to hide a channel.
@@ -31,7 +37,10 @@ const DEFAULT_SETTINGS = {
   autoPlayLastChannel: false,
   apiEndpoint: 'https://freetv.fuckyouthisismywebsite.com',
   osdTimeoutSeconds: 5,
-  showFailingChannels: false
+  showFailingChannels: false,
+  // Where YouTube titles from Movies & Series open: 'app' (the TV's YouTube app) or 'inapp'
+  youtubeOpenIn: 'app',
+  language: 'en'
 };
 
 class StorageService {
@@ -184,6 +193,53 @@ class StorageService {
 
   clearResumePosition(key) {
     this.saveResumePosition(key, 0, 0);
+  }
+
+  /** On-demand titles opened recently, newest first. */
+  getRecentVod() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.VOD_RECENT);
+      return data ? JSON.parse(data) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  recordVodOpened(item, now = Date.now()) {
+    if (!item || !item.id) return;
+    try {
+      const snapshot = { openedAt: now };
+      VOD_SNAPSHOT_FIELDS.forEach((field) => {
+        if (item[field] !== undefined) snapshot[field] = item[field];
+      });
+      const list = [snapshot, ...this.getRecentVod().filter((entry) => entry.id !== item.id)].slice(0, MAX_VOD_RECENT);
+      localStorage.setItem(STORAGE_KEYS.VOD_RECENT, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  removeRecentVod(id) {
+    try {
+      const list = this.getRecentVod().filter((entry) => entry.id !== id);
+      localStorage.setItem(STORAGE_KEYS.VOD_RECENT, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  /** Where a playlist (series) was left: { index, position } */
+  getPlaylistProgress(listId) {
+    try {
+      const map = JSON.parse(localStorage.getItem(STORAGE_KEYS.YT_PLAYLIST_PROGRESS) || '{}');
+      return map[listId] || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  savePlaylistProgress(listId, progress) {
+    try {
+      const map = JSON.parse(localStorage.getItem(STORAGE_KEYS.YT_PLAYLIST_PROGRESS) || '{}');
+      map[listId] = progress;
+      localStorage.setItem(STORAGE_KEYS.YT_PLAYLIST_PROGRESS, JSON.stringify(map));
+    } catch (e) {}
   }
 
   getChannelHealth() {

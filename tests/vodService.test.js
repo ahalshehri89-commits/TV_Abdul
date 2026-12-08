@@ -85,8 +85,37 @@ describe('VODService', () => {
 
   it('formats durations given in seconds', () => {
     expect(formatDuration(5400)).toBe('1h 30m');
-    expect(formatDuration(1500)).toBe('25m');
+    expect(formatDuration(1500)).toBe('25 min');
     expect(formatDuration('3h 45m')).toBe('3h 45m');
+    expect(formatDuration('1h 5m')).toBe('1h 05m');
+    expect(formatDuration('3 Seasons / 56 Episodes')).toBe('3 Seasons / 56 Episodes');
     expect(formatDuration(undefined)).toBe('');
+  });
+
+  it('shows recently opened titles under Continue watching, with how far they got', async () => {
+    const store = {};
+    global.localStorage = {
+      getItem: (key) => (key in store ? store[key] : null),
+      setItem: (key, value) => {
+        store[key] = String(value);
+      },
+      removeItem: (key) => delete store[key]
+    };
+    const { storageService } = await import('../src/services/storageService.js');
+    expect(vodService.getCategories().map((c) => c.id)).not.toContain('continue');
+
+    vodService.applyCatalog({ items: remoteItems });
+    storageService.recordVodOpened(remoteItems[0], 1000);
+    storageService.recordVodOpened(remoteItems[1], 2000);
+    storageService.recordVodOpened(remoteItems[0], 3000); // opened again: moves to the front
+    storageService.saveResumePosition('yt:aaa', 2700, 5400);
+    storageService.savePlaylistProgress('PLbbb', { index: 4, position: 30 });
+
+    expect(vodService.getCategories()[0].id).toBe('continue');
+    const shelf = vodService.getItems({ category: 'continue' });
+    expect(shelf.map((i) => i.id)).toEqual(['yt-aaa', 'ytl-bbb']);
+    expect(shelf[0].progress).toEqual({ percent: 50 });
+    expect(shelf[1].progress).toEqual({ episode: 5 });
+    delete global.localStorage;
   });
 });

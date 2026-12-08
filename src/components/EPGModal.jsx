@@ -4,6 +4,7 @@ import { epgService } from '../services/epgService.js';
 import { catalogService } from '../services/catalogService.js';
 import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
 import { uiLock } from '../services/uiLock.js';
+import { t, formatClock } from '../i18n.js';
 
 /**
  * Programme guide. Lists only the channels that have real schedule data;
@@ -78,21 +79,21 @@ export function EPGModal({ onClose, onTuneChannel }) {
         <div className="tv-epg-header">
           <div className="tv-epg-header-title">
             <Calendar size={24} color="#38bdf8" />
-            <h2>دليل البرامج • Programme Guide</h2>
+            <h2>{t('epg.title')}</h2>
           </div>
           <div className="tv-epg-header-time">
             <Clock size={16} />
-            <span>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            <span>{formatClock(now)}</span>
           </div>
           <div className="tv-osd-hints" style={{ margin: 0 }}>
             <span>
-              <span className="tv-remote-key">▲ / ▼</span> Channel
+              <span className="tv-remote-key">▲ / ▼</span> {t('epg.channel')}
             </span>
             <span>
-              <span className="tv-remote-key">OK</span> Watch
+              <span className="tv-remote-key">OK</span> {t('epg.watch')}
             </span>
             <span>
-              <span className="tv-remote-key">BACK</span> Close
+              <span className="tv-remote-key">{t('key.back')}</span> {t('epg.close')}
             </span>
           </div>
         </div>
@@ -104,15 +105,15 @@ export function EPGModal({ onClose, onTuneChannel }) {
             ) : (
               <>
                 <Calendar size={64} color="#475569" />
-                <h3>No programme guide available</h3>
-                <p>The guide is downloaded once a day and covers only channels that publish a schedule.</p>
+                <h3>{t('epg.emptyTitle')}</h3>
+                <p>{t('epg.emptyText')}</p>
               </>
             )}
           </div>
         ) : (
           <div className="tv-epg-body">
             <div className="tv-epg-channels-col">
-              <div className="tv-epg-col-title">القنوات • {channels.length} channels with a guide</div>
+              <div className="tv-epg-col-title">{t('epg.withGuide', { n: channels.length })}</div>
               <div className="tv-epg-channels-list" ref={listRef}>
                 {channels.map((ch, idx) => {
                   const info = epgService.getNowPlaying(ch.id, now);
@@ -138,7 +139,7 @@ export function EPGModal({ onClose, onTuneChannel }) {
                       {nowPlaying && (
                         <div className="tv-epg-now-playing-banner">
                           <span className="tv-live-dot" />
-                          <strong>يعرض الآن: </strong>
+                          <strong>{t('epg.now')} </strong>
                           <span>{nowPlaying.current.title}</span>
                           <div className="tv-epg-progress-bar-wrap">
                             <div className="tv-epg-progress-bar-fill" style={{ width: `${nowPlaying.progressPercent}%` }} />
@@ -148,7 +149,7 @@ export function EPGModal({ onClose, onTuneChannel }) {
                     </div>
                     <div className="tv-btn-primary" style={{ pointerEvents: 'none' }}>
                       <Play size={18} fill="#ffffff" />
-                      <span>OK • مشاهدة القناة</span>
+                      <span>{t('epg.okWatch')}</span>
                     </div>
                   </div>
 
@@ -161,7 +162,7 @@ export function EPGModal({ onClose, onTuneChannel }) {
                             <span>
                               {prog.startTimeStr} - {prog.endTimeStr}
                             </span>
-                            <span className="tv-epg-prog-dur">{prog.durationMinutes} دقيقة</span>
+                            <span className="tv-epg-prog-dur">{t('epg.minutes', { n: prog.durationMinutes })}</span>
                           </div>
                           <div className="tv-epg-program-details">
                             <h4>{prog.title}</h4>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Radio, Moon } from 'lucide-react';
 import { remoteKeyManager } from '../services/remoteKeyManager.js';
+import { t, formatClock } from '../i18n.js';
 
 export function AudioOnlyOverlay({ channel, onWake }) {
   const [timeStr, setTimeStr] = useState('');
@@ -9,7 +10,7 @@ export function AudioOnlyOverlay({ channel, onWake }) {
   useEffect(() => {
     const update = () => {
       const now = new Date();
-      setTimeStr(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      setTimeStr(formatClock(now));
     };
     update();
     const clockInterval = setInterval(update, 1000);
@@ -46,12 +47,12 @@ export function AudioOnlyOverlay({ channel, onWake }) {
           <Radio size={24} color="#38bdf8" />
         </div>
         <div className="tv-audio-only-title">
-          {channel?.name || 'البث الصوتي المباشر'}
+          {channel?.name || t('audio.live')}
         </div>
         <div className="tv-audio-only-clock">{timeStr}</div>
         <div className="tv-audio-only-hint">
-          <span>وضع توفير الطاقة (الشاشة مطفأة)</span>
-          <span>اضغط أي زر في الريموت للعودة</span>
+          <span>{t('audio.saver')}</span>
+          <span>{t('audio.wake')}</span>
         </div>
       </div>
     </div>

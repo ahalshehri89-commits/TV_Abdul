@@ -1,16 +1,22 @@
-import React, { useEffect, useState } from 'react';
-import { Play, Star, Clock, Calendar, Film, Info, Sparkles, ExternalLink, ListVideo } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Play, Star, Clock, Calendar, Film, Info, Sparkles, ExternalLink, ListVideo, MonitorPlay } from 'lucide-react';
 import { vodService, formatDuration } from '../services/vodService.js';
-import { youtubeLauncherService } from '../services/youtubeLauncherService.js';
+import { storageService } from '../services/storageService.js';
 import { spatialNav } from '../services/spatialNav.js';
 import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
 import { uiLock } from '../services/uiLock.js';
+import { t, pick } from '../i18n.js';
 
 const PAGE_SIZE = 60;
 
 // The home screen unmounts while a title plays; remember the open category for the return.
 const memory = { category: 'all' };
 
+/**
+ * Movies & Series.
+ * onPlayItem(item, mode) plays a title; mode 'app' / 'inapp' overrides the Settings choice
+ * for YouTube titles.
+ */
 export function VODView({ onPlayItem }) {
   const [activeCategory, setActiveCategory] = useState(memory.category);
   const [selectedItem, setSelectedItem] = useState(null);
@@ -25,9 +31,10 @@ export function VODView({ onPlayItem }) {
   }, []);
 
   const categories = vodService.getCategories();
-  const items = vodService.getItems({ category: activeCategory });
+  const category = categories.some((c) => c.id === activeCategory) ? activeCategory : 'all';
+  const items = vodService.getItems({ category });
   // The banner belongs to the front shelves only; on the other shelves it would push the titles off screen.
-  const showHero = activeCategory === 'all' || activeCategory === 'featured';
+  const showHero = category === 'all' || category === 'featured';
   const featuredItem = showHero ? items.find((item) => item.featured) || null : null;
   const shown = items.slice(0, limit);
 
@@ -69,6 +76,21 @@ export function VODView({ onPlayItem }) {
     };
   }, [selectedItem]);
 
+  // Info on any card opens its details (where you can also choose where it plays).
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  useEffect(() => {
+    if (selectedItem) return undefined;
+    return remoteKeyManager.subscribe((action) => {
+      if (action.type !== TV_KEYS.INFO) return false;
+      const navId = document.activeElement?.getAttribute('data-nav-id') || '';
+      const item = navId.startsWith('vod-') ? itemsRef.current.find((i) => `vod-${i.id}` === navId) : null;
+      if (!item) return false;
+      setSelectedItem(item);
+      return true;
+    });
+  }, [selectedItem]);
+
   const selectCategory = (id) => {
     memory.category = id;
     setActiveCategory(id);
@@ -76,16 +98,25 @@ export function VODView({ onPlayItem }) {
   };
 
   const isYouTube = (item) => Boolean(item.youtubeId || item.youtubePlaylistId);
+  const opensInApp = storageService.getSettings().youtubeOpenIn === 'app';
+  const titleOf = (item) => pick(item.title, item.titleAr);
+
+  const progressLabel = (item) => {
+    if (!item.progress) return null;
+    if (item.progress.episode) return t('vod.episode', { n: item.progress.episode });
+    if (item.progress.percent > 0) return t('vod.watched', { n: item.progress.percent });
+    return null;
+  };
 
   const getPosterFallback = (title) =>
-    `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450"><rect width="300" height="450" fill="%231e293b"/><circle cx="150" cy="180" r="48" fill="%230f172a" stroke="%2338bdf8" stroke-width="2"/><polygon points="142,160 166,180 142,200" fill="%2338bdf8"/><text x="150" y="270" font-family="sans-serif" font-size="18" font-weight="bold" fill="%23ffffff" text-anchor="middle">${encodeURIComponent((title || 'TV Abdul').slice(0, 24))}</text></svg>`;
+    `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"><rect width="320" height="180" fill="%231e293b"/><circle cx="160" cy="70" r="30" fill="%230f172a" stroke="%2338bdf8" stroke-width="2"/><polygon points="153,57 172,70 153,83" fill="%2338bdf8"/><text x="160" y="140" font-family="sans-serif" font-size="16" font-weight="bold" fill="%23ffffff" text-anchor="middle">${encodeURIComponent((title || 'TV Abdul').slice(0, 30))}</text></svg>`;
 
   return (
     <div className="tv-vod-view">
       {/* VOD Category Bar */}
       <div className="tv-vod-categories" role="tablist">
         {categories.map((cat) => {
-          const isActive = activeCategory === cat.id;
+          const isActive = category === cat.id;
           return (
             <button
               key={cat.id}
@@ -97,8 +128,7 @@ export function VODView({ onPlayItem }) {
               data-nav-id={`vod-cat-${cat.id}`}
               onClick={() => selectCategory(cat.id)}
             >
-              <span>{cat.nameAr}</span>
-              <span className="tv-pill-sub">({cat.name})</span>
+              {pick(cat.name, cat.nameAr)}
             </button>
           );
         })}
@@ -109,16 +139,15 @@ export function VODView({ onPlayItem }) {
         <div
           className="tv-vod-hero"
           style={{
-            backgroundImage: `linear-gradient(to right, rgba(15, 23, 42, 0.98) 35%, rgba(15, 23, 42, 0.7) 65%, transparent 100%), url(${featuredItem.backdrop})`
+            backgroundImage: `linear-gradient(var(--hero-fade-direction, to right), rgba(15, 23, 42, 0.98) 35%, rgba(15, 23, 42, 0.7) 65%, transparent 100%), url(${featuredItem.backdrop || featuredItem.poster})`
           }}
         >
           <div className="tv-vod-hero-content">
             <div className="tv-vod-hero-badge">
               <Sparkles size={16} color="#f59e0b" />
-              <span>FEATURED • عمل مميز</span>
+              <span>{t('vod.featured')}</span>
             </div>
-            <h2 className="tv-vod-hero-title-ar">{featuredItem.titleAr}</h2>
-            <h3 className="tv-vod-hero-title-en">{featuredItem.title}</h3>
+            <h2 className="tv-vod-hero-title-ar">{titleOf(featuredItem)}</h2>
 
             <div className="tv-vod-hero-meta">
               {featuredItem.rating && (
@@ -127,22 +156,30 @@ export function VODView({ onPlayItem }) {
                   <span>{featuredItem.rating}</span>
                 </span>
               )}
-              <span className="tv-vod-meta-item">
-                <Calendar size={15} />
-                <span>{featuredItem.year}</span>
-              </span>
-              <span className="tv-vod-meta-item">
-                <Clock size={15} />
-                <span>{formatDuration(featuredItem.duration)}</span>
-              </span>
-              <span className="tv-vod-genre-tag">{featuredItem.genreAr}</span>
+              {featuredItem.year && (
+                <span className="tv-vod-meta-item">
+                  <Calendar size={15} />
+                  <span>{featuredItem.year}</span>
+                </span>
+              )}
+              {(featuredItem.duration || featuredItem.count) && (
+                <span className="tv-vod-meta-item">
+                  <Clock size={15} />
+                  <span>{featuredItem.count ? t('vod.episodes', { n: featuredItem.count }) : formatDuration(featuredItem.duration)}</span>
+                </span>
+              )}
+              {pick(featuredItem.genre, featuredItem.genreAr) && (
+                <span className="tv-vod-genre-tag">{pick(featuredItem.genre, featuredItem.genreAr)}</span>
+              )}
             </div>
 
-            <p className="tv-vod-hero-synopsis">{featuredItem.synopsisAr}</p>
+            {pick(featuredItem.synopsis, featuredItem.synopsisAr) && (
+              <p className="tv-vod-hero-synopsis">{pick(featuredItem.synopsis, featuredItem.synopsisAr)}</p>
+            )}
 
             {featuredItem.cast && (
               <div className="tv-vod-hero-cast">
-                <strong>بطولة: </strong>
+                <strong>{t('vod.cast')} </strong>
                 <span>{featuredItem.cast.join(' • ')}</span>
               </div>
             )}
@@ -156,7 +193,7 @@ export function VODView({ onPlayItem }) {
                 onClick={() => onPlayItem(featuredItem)}
               >
                 <Play size={20} fill="#ffffff" />
-                <span>مشاهدة الآن • Watch Now</span>
+                <span>{t('vod.watchNow')}</span>
               </button>
               <button
                 className="tv-btn-secondary"
@@ -166,7 +203,7 @@ export function VODView({ onPlayItem }) {
                 onClick={() => setSelectedItem(featuredItem)}
               >
                 <Info size={18} />
-                <span>التفاصيل • Details</span>
+                <span>{t('vod.details')}</span>
               </button>
             </div>
           </div>
@@ -177,72 +214,80 @@ export function VODView({ onPlayItem }) {
       <div className="tv-vod-section">
         <div className="tv-vod-section-header">
           <Film size={22} color="#38bdf8" />
-          <h3 className="tv-vod-section-title">
-            {categories.find((c) => c.id === activeCategory)?.nameAr || 'المحتوى المتاح'}
-          </h3>
-          <span className="tv-vod-count">({items.length.toLocaleString()} titles)</span>
+          <h3 className="tv-vod-section-title">{pick(categories.find((c) => c.id === category)?.name, categories.find((c) => c.id === category)?.nameAr)}</h3>
+          <span className="tv-vod-count">({t('vod.titles', { n: items.length.toLocaleString() })})</span>
+          <span className="tv-vod-hint">
+            <span className="tv-remote-key">INFO</span> {t('vod.infoHint')}
+          </span>
         </div>
 
         {items.length === 0 && (
           <div className="tv-files-empty" style={{ minHeight: '300px' }}>
             <Film size={64} color="#475569" />
-            <h3>Nothing here yet</h3>
-            <p>This shelf fills up when the daily catalog has been downloaded.</p>
+            <h3>{t('vod.emptyTitle')}</h3>
+            <p>{t('vod.emptyText')}</p>
           </div>
         )}
 
         <div className="tv-vod-grid">
-          {shown.map((item, idx) => (
-            <div
-              key={item.id}
-              className="tv-vod-card"
-              tabIndex={0}
-              data-nav="true"
-              data-nav-zone="grid"
-              data-nav-id={`vod-${item.id}`}
-              data-index={idx}
-              onClick={() => onPlayItem(item)}
-            >
-              <div className="tv-vod-card-poster-wrapper">
-                <img
-                  src={item.poster || getPosterFallback(item.titleAr || item.title)}
-                  alt={item.title}
-                  className="tv-vod-card-poster"
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = getPosterFallback(item.titleAr || item.title);
-                  }}
-                />
-                {item.youtubePlaylistId && (
-                  <div className="tv-vod-playlist-badge">
-                    <ListVideo size={12} color="#f59e0b" />
-                    <span>{item.count ? `${item.count} حلقة` : 'قائمة تشغيل'}</span>
+          {shown.map((item, idx) => {
+            const progress = progressLabel(item);
+            return (
+              <div
+                key={item.id}
+                className="tv-vod-card"
+                tabIndex={0}
+                data-nav="true"
+                data-nav-zone="grid"
+                data-nav-id={`vod-${item.id}`}
+                data-index={idx}
+                onClick={() => onPlayItem(item)}
+              >
+                <div className="tv-vod-card-poster-wrapper">
+                  <img
+                    src={item.poster || getPosterFallback(titleOf(item))}
+                    alt={titleOf(item)}
+                    className="tv-vod-card-poster"
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = getPosterFallback(titleOf(item));
+                    }}
+                  />
+                  {item.youtubePlaylistId && !item.youtubeId && (
+                    <div className="tv-vod-playlist-badge">
+                      <ListVideo size={12} color="#f59e0b" />
+                      <span>{item.count ? t('vod.episodes', { n: item.count }) : t('vod.playlist')}</span>
+                    </div>
+                  )}
+                  {item.rating && (
+                    <div className="tv-vod-card-badge">
+                      <Star size={13} color="#f59e0b" fill="#f59e0b" />
+                      <span>{item.rating}</span>
+                    </div>
+                  )}
+                  {item.year && <div className="tv-vod-card-type">{item.year}</div>}
+                  <div className="tv-vod-card-hover-play">
+                    <Play size={32} fill="#ffffff" />
                   </div>
-                )}
-                {item.rating && (
-                  <div className="tv-vod-card-badge">
-                    <Star size={13} color="#f59e0b" fill="#f59e0b" />
-                    <span>{item.rating}</span>
-                  </div>
-                )}
-                {item.year && <div className="tv-vod-card-type">{item.year}</div>}
-                <div className="tv-vod-card-hover-play">
-                  <Play size={32} fill="#ffffff" />
+                  {item.progress && item.progress.percent > 0 && (
+                    <div className="tv-file-card-progress">
+                      <div style={{ width: `${item.progress.percent}%` }} />
+                    </div>
+                  )}
                 </div>
-              </div>
 
-              <div className="tv-vod-card-info">
-                <div className="tv-vod-card-title-ar">{item.titleAr || item.title}</div>
-                {item.titleAr && <div className="tv-vod-card-title-en">{item.title}</div>}
-                <div className="tv-vod-card-sub">
-                  <span>{item.genreAr || item.channel || ''}</span>
-                  {formatDuration(item.duration) && <span>•</span>}
-                  <span>{formatDuration(item.duration)}</span>
+                <div className="tv-vod-card-info">
+                  <div className="tv-vod-card-title-ar">{titleOf(item)}</div>
+                  <div className="tv-vod-card-sub">
+                    <span>{progress || item.channel || pick(item.genre, item.genreAr) || ''}</span>
+                    {!progress && formatDuration(item.duration) && <span>•</span>}
+                    {!progress && <span>{formatDuration(item.duration)}</span>}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -251,7 +296,7 @@ export function VODView({ onPlayItem }) {
         <div className="tv-modal-overlay" onClick={() => setSelectedItem(null)}>
           <div className="tv-vod-modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="tv-vod-modal-header">
-              <h3>{selectedItem.titleAr || selectedItem.title}</h3>
+              <h3>{titleOf(selectedItem)}</h3>
               <button
                 className="tv-modal-close-btn"
                 data-nav="true"
@@ -263,22 +308,24 @@ export function VODView({ onPlayItem }) {
               </button>
             </div>
             <div className="tv-vod-modal-body">
-              <p>{selectedItem.synopsisAr}</p>
-              <p className="tv-vod-modal-en">{selectedItem.synopsis}</p>
+              <p>{pick(selectedItem.synopsis, selectedItem.synopsisAr)}</p>
               <div className="tv-vod-modal-details">
                 {selectedItem.director && (
                   <div>
-                    <strong>إخراج:</strong> {selectedItem.director}
+                    <strong>{t('vod.director')}</strong> {selectedItem.director}
                   </div>
                 )}
                 {selectedItem.cast && (
                   <div>
-                    <strong>النجوم:</strong> {selectedItem.cast.join('، ')}
+                    <strong>{t('vod.cast')}</strong> {selectedItem.cast.join('، ')}
                   </div>
                 )}
-                <div>
-                  <strong>المدة:</strong> {formatDuration(selectedItem.duration)}
-                </div>
+                {(selectedItem.duration || selectedItem.count) && (
+                  <div>
+                    <strong>{t('vod.length')}</strong>{' '}
+                    {selectedItem.count ? t('vod.episodes', { n: selectedItem.count }) : formatDuration(selectedItem.duration)}
+                  </div>
+                )}
               </div>
             </div>
             <div className="tv-vod-modal-actions">
@@ -294,24 +341,22 @@ export function VODView({ onPlayItem }) {
                 }}
               >
                 <Play size={20} fill="#ffffff" />
-                <span>مشاهدة الآن • Watch Now</span>
+                <span>{t('vod.watchNow')}</span>
               </button>
               {isYouTube(selectedItem) && (
                 <button
                   className="tv-btn-secondary"
                   data-nav="true"
                   data-nav-zone="modal"
-                  data-nav-id="btn-modal-yt"
+                  data-nav-id="btn-modal-alt"
                   onClick={() => {
-                    youtubeLauncherService.openInYouTubeApp({
-                      videoId: selectedItem.youtubeId,
-                      playlistId: selectedItem.youtubePlaylistId
-                    });
+                    const item = selectedItem;
                     setSelectedItem(null);
+                    onPlayItem(item, opensInApp ? 'inapp' : 'app');
                   }}
                 >
-                  <ExternalLink size={18} />
-                  <span>فتح في تطبيق YouTube • Open in YouTube</span>
+                  {opensInApp ? <MonitorPlay size={18} /> : <ExternalLink size={18} />}
+                  <span>{opensInApp ? t('vod.playHere') : t('vod.openYouTube')}</span>
                 </button>
               )}
             </div>

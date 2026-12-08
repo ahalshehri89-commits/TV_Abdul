@@ -94,8 +94,21 @@ class SpatialNav {
   /**
    * Move focus directionally: 'UP', 'DOWN', 'LEFT', 'RIGHT'
    */
+  /**
+   * Right-to-left layouts (Arabic) mirror the screen, so the remote's Left and Right are
+   * swapped to keep matching what is on screen. A section marked dir="ltr" keeps its layout.
+   */
+  isRtlAt(el) {
+    const owner = el && typeof el.closest === 'function' ? el.closest('[dir]') : null;
+    if (owner) return owner.getAttribute('dir') === 'rtl';
+    return typeof document !== 'undefined' && Boolean(document.documentElement) && document.documentElement.dir === 'rtl';
+  }
+
   move(direction) {
     const activeEl = document.activeElement;
+    if ((direction === 'LEFT' || direction === 'RIGHT') && this.isRtlAt(activeEl)) {
+      direction = direction === 'LEFT' ? 'RIGHT' : 'LEFT';
+    }
     const currentScope = this.getCurrentScope();
 
     // 1. MODAL NAVIGATION (Focus trapped inside modal)

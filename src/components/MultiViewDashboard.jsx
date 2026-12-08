@@ -3,6 +3,7 @@ import { Volume2, VolumeX, Maximize2, Minimize2, Grid, Columns, X, Tv } from 'lu
 import Hls from 'hls.js';
 import { multiViewService, MULTIVIEW_MODES } from '../services/multiViewService.js';
 import { remoteKeyManager, TV_KEYS } from '../services/remoteKeyManager.js';
+import { t } from '../i18n.js';
 
 export function MultiViewDashboard({ channels = [], onClose, onExpandChannel }) {
   const [state, setState] = useState(multiViewService.getState());
@@ -106,18 +107,18 @@ export function MultiViewDashboard({ channels = [], onClose, onExpandChannel }) 
       <div className="tv-multiview-bar">
         <div className="tv-multiview-title">
           <Grid size={24} color="#38bdf8" />
-          <span>65" MULTI-VIEW DASHBOARD • العرض المتعدد</span>
+          <span>{t('mv.title')}</span>
           <span className="tv-multiview-badge">
-            {state.mode === MULTIVIEW_MODES.QUAD ? '4 STREAMS (QUAD)' : '2 STREAMS (DUAL)'}
+            {state.mode === MULTIVIEW_MODES.QUAD ? t('mv.quad') : t('mv.dual')}
           </span>
         </div>
 
         <div className="tv-multiview-hints">
-          <span>◄ / ► / ▲ / ▼ تبديل الصوت والصورة</span>
+          <span>◄ / ► / ▲ / ▼ {t('mv.hintSound')}</span>
           <span>•</span>
-          <span>[OK] تكبير للشاشة الكاملة</span>
+          <span>[OK] {t('mv.hintFull')}</span>
           <span>•</span>
-          <span>[Back] رجوع</span>
+          <span>[{t('key.back')}] {t('mv.hintBack')}</span>
         </div>
 
         <div className="tv-multiview-actions">
@@ -130,7 +131,7 @@ export function MultiViewDashboard({ channels = [], onClose, onExpandChannel }) 
             }
           >
             {state.mode === MULTIVIEW_MODES.QUAD ? <Columns size={18} /> : <Grid size={18} />}
-            <span>{state.mode === MULTIVIEW_MODES.QUAD ? 'Dual (1x2)' : 'Quad (2x2)'}</span>
+            <span>{state.mode === MULTIVIEW_MODES.QUAD ? t('mv.dual') : t('mv.quad')}</span>
           </button>
           <button className="tv-multiview-close-btn" onClick={onClose}>
             <X size={20} />
@@ -183,14 +184,14 @@ export function MultiViewDashboard({ channels = [], onClose, onExpandChannel }) 
                   ) : (
                     <Tv size={16} />
                   )}
-                  <span>{slot.channel?.name || `Feed #${idx + 1}`}</span>
+                  <span>{slot.channel?.name || t('mv.feed', { n: idx + 1 })}</span>
                 </div>
 
                 <div className="tv-slot-audio-badge">
                   {!slot.isMuted ? (
                     <span className="tv-audio-active">
                       <Volume2 size={16} color="#38bdf8" />
-                      <span>صوت نشط (Audio Active)</span>
+                      <span>{t('mv.soundOn')}</span>
                     </span>
                   ) : (
                     <span className="tv-audio-muted">

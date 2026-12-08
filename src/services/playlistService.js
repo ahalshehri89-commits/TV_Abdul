@@ -225,8 +225,8 @@ export class PlaylistService {
    */
   async add(rawUrl) {
     const url = String(rawUrl || '').trim();
-    if (!isValidPlaylistUrl(url)) return { ok: false, error: 'Enter a full address starting with http:// or https://' };
-    if (storageService.getCustomPlaylists(this.storageKey).includes(url)) return { ok: false, error: 'This playlist is already added.' };
+    if (!isValidPlaylistUrl(url)) return { ok: false, code: 'invalid', error: 'Enter a full address starting with http:// or https://' };
+    if (storageService.getCustomPlaylists(this.storageKey).includes(url)) return { ok: false, code: 'duplicate', error: 'This playlist is already added.' };
     try {
       const channels = await this.download(url);
       storageService.addCustomPlaylist(url, this.storageKey);
@@ -234,7 +234,8 @@ export class PlaylistService {
       this.publish(url, channels);
       return { ok: true, count: channels.length };
     } catch (error) {
-      return { ok: false, error: `Could not load the playlist: ${(error && error.message) || 'unknown error'}.` };
+      const detail = (error && error.message) || 'unknown error';
+      return { ok: false, code: 'failed', detail, error: `Could not load the playlist: ${detail}.` };
     }
   }
 

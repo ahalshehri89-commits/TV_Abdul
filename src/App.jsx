@@ -16,10 +16,12 @@ import { FilePlayerView } from './components/FilePlayerView.jsx';
 import { YouTubePlayerView } from './components/YouTubePlayerView.jsx';
 import { uiLock } from './services/uiLock.js';
 import { playlistService } from './services/playlistService.js';
+import { youtubeLauncherService } from './services/youtubeLauncherService.js';
 import { catalogService } from './services/catalogService.js';
 import { storageService } from './services/storageService.js';
 import { remoteKeyManager, TV_KEYS } from './services/remoteKeyManager.js';
 import { spatialNav } from './services/spatialNav.js';
+import { t } from './i18n.js';
 
 export function App() {
   // 'live_tv' | 'vod' | 'sports' | 'files'. "?view=vod" opens a tab directly (used for layout checks).
@@ -123,7 +125,7 @@ export function App() {
       if (event === 'catalogUpdated') {
         loadChannels(activeCategory, activeCountry);
         if (!payload || payload.source !== 'playlist') {
-          showToast('Channel list updated with latest streams 🌐');
+          showToast(t('toast.channelsUpdated'));
         }
       }
     });
@@ -156,7 +158,7 @@ export function App() {
             setDigitEntry('');
             playChannelRef.current(channel);
           } else {
-            setDigitEntry(`No channel ${value}`);
+            setDigitEntry(t('digit.none', { n: value }));
             digitTimerRef.current = setTimeout(() => setDigitEntry(''), 1800);
           }
         }, 1500);
@@ -328,7 +330,7 @@ export function App() {
     const isNowFav = updated.includes(channelId);
     setFavoritesSet(new Set(updated));
     const ch = allChannels.find((c) => String(c.id) === String(channelId));
-    showToast(`${ch?.name || 'Channel'} ${isNowFav ? 'added to Favorites ❤️' : 'removed from Favorites'}`);
+    showToast(t(isNowFav ? 'toast.favAdded' : 'toast.favRemoved', { name: ch?.name || '' }));
     if (activeCategory === 'favorites') {
       loadChannels('favorites', activeCountry);
     }
@@ -339,11 +341,22 @@ export function App() {
     setActiveFile(fileItem);
   };
 
-  const handlePlayVodItem = (vodItem) => {
+  /**
+   * Play an on-demand title. YouTube titles open in the TV's YouTube app or in this app,
+   * according to Settings; `mode` ('app' | 'inapp') overrides that for one title.
+   */
+  const handlePlayVodItem = (vodItem, mode = null) => {
     lastFocusedChannelIdRef.current = document.activeElement?.getAttribute('data-nav-id') || `vod-${vodItem.id}`;
     const title = vodItem.titleAr || vodItem.title;
     setIsSearchOpen(false);
+    storageService.recordVodOpened(vodItem);
     if (vodItem.youtubeId || vodItem.youtubePlaylistId) {
+      const openIn = mode || storageService.getSettings().youtubeOpenIn;
+      if (openIn === 'app' && youtubeLauncherService.isTizenAvailable()) {
+        showToast(t('toast.openingYouTube', { title }));
+        youtubeLauncherService.openInYouTubeApp({ videoId: vodItem.youtubeId, playlistId: vodItem.youtubePlaylistId });
+        return;
+      }
       setActiveYouTube({
         id: vodItem.id,
         title,

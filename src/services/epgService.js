@@ -9,11 +9,12 @@
 
 import { DATA_BASE_URL } from '../config.js';
 import { kvStore, fetchJson } from './kvStore.js';
+import { formatClock } from '../i18n.js';
 
 const CACHE_KEY = 'epg_v1';
 const REFRESH_AFTER_MS = 6 * 60 * 60 * 1000;
 
-const timeLabel = (date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const timeLabel = (date) => formatClock(date);
 
 class EPGService {
   constructor() {

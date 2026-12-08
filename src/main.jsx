@@ -5,7 +5,9 @@ import './index.css';
 import { startDebugBridge, isDebugBuild } from './services/debugBridge.js';
 import { runDiagnostics, probeYouTubeEmbed, probeYouTubeBatch } from './services/diagnostics.js';
 import { YT_WRAPPER_URL } from './config.js';
+import { applyLanguage } from './i18n.js';
 
+applyLanguage();
 startDebugBridge();
 if (isDebugBuild) {
   setTimeout(runDiagnostics, 3000);
