@@ -118,6 +118,28 @@ not yet proven on the TV say so.
 * **Data downloads:** catalog (about 6,100 titles from owner channels and Internet Archive),
   programme guide (94 channels) and football fixtures all load on the TV.
 
+### Added on 8 December 2026 (unit-tested and checked in a desktop browser, not yet on the TV)
+* **Arabic interface:** `src/i18n.js` holds every label in English and Arabic (`t('key')`), and a
+  test keeps the two in step. Arabic sets `dir="rtl"`; `spatialNav` swaps Left/Right inside
+  right-to-left areas. The Sports screen is marked `dir="ltr"` and keeps its own bilingual labels.
+  `?lang=ar` in the address forces a language for one page load (layout checks).
+* **YouTube open-in setting:** Movies & Series titles open in the TV's YouTube app by default
+  (`settings.youtubeOpenIn = 'app'`), because owner channels carry long adverts in the embedded
+  player. Details (Info key on any card) offer the other choice. Whether the YouTube app lands
+  on the chosen video is still unconfirmed on the TV; if it lands on its home screen, switch the
+  setting to TV_Abdul.
+* **Continue watching:** `storageService.recordVodOpened` keeps the last 40 titles opened, with
+  resume position (films) or episode (series).
+* **Episode picker:** in the embedded player, Down opens the series' episodes (the hosted page
+  sends their ids once and accepts `playAt`).
+* **Number keys:** typing a channel number tunes it after 1.5 seconds, in the guide and the player.
+* **Failing channels:** three failures at least 30 minutes apart, with no success in between,
+  hide a live channel (`freetv:channel_health`); Favourites and Recently Watched still show it.
+* **Network folders:** `scripts/media-server/serve-folder.js` shares one folder read-only (no
+  dependencies; range requests for seeking; refuses paths outside the folder, including through
+  symbolic links). My Files lists saved servers next to USB drives (`freetv:network_folders`).
+  Anyone on the home network can read the shared folder while the server runs.
+
 ### Built and unit-tested, not yet proven on the TV
 * **My Files (USB):** folder browser, video playback with seek/resume, `.srt` subtitles
   (UTF-8, UTF-16, Windows-1256), embedded subtitle/audio track switching, picture viewer.
